@@ -6,6 +6,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const name = id => names[id] || `Sucursal ${id}`;
   let rows = [], palletRows = [], visible = [], requestId = 0;
+  let previousRows = [], previousPallets = [], comparisonState = 'loading';
   const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1}).format(value);
   const palletSum = (rs, field) => !rs.length || rs.some(r=>r[field] === null) ? null : sum(rs, field);
   let periods = [], periodWarning = '';
@@ -46,6 +47,7 @@
     return data;
   }
   function render() {
+    renderComparison();
     const branch = $('branch').value;
     const filtered = rows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
     const pallets = palletRows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
@@ -121,8 +123,68 @@
     const v=r.pallets?.venta ?? null, c=r.pallets?.cuenta_orden ?? null;
     return [v,c,v===null||c===null ? null : v+c,r.acum_venta,r.acum_cuenta_orden];
   }
+  function renderComparison() {
+    $('comparison').hidden = false;
+    const year = Number($('year').value);
+    $('comparisonPeriod').textContent = `${year-1} / ${year} · ${$('month').value === 'ALL' ? 'Año completo' : 'Mes '+$('month').value}`;
+    $('comparisonHead').innerHTML = `<tr><th>Sucursal</th><th>Indicador</th><th>${year-1}</th><th>${year}</th><th>Diferencia</th><th>Variación %</th></tr>`;
+    $('comparisonBody').innerHTML = '';
+    if (comparisonState !== 'ready') {
+      $('comparisonStatus').textContent = comparisonState === 'error' ? 'No se pudo consultar el año anterior. Pulsá Consultar para reintentar; el detalle del año seleccionado sigue disponible.' : 'Consultando el mismo período del año anterior…';
+      return;
+    }
+    const selected = $('branch').value;
+    const ids = selected === 'TODAS' ? [...new Set([...rows,...palletRows,...previousRows,...previousPallets].map(r=>String(r.sucursal_id)))].sort() : [selected];
+    if (selected === 'TODAS' && ids.length>1) ids.push('TODAS');
+    const definitions = [
+      ...[1,2].flatMap(t=>[['camiones','Camiones'],['choferes','Choferes'],['ayudantes','Ayudantes'],['personas','Dotación']].map(([key,label])=>({key,turn:t,label:`${t===1?'Reparto':'Recargas'} · ${label}`,cls:t===1?'reparto-cell':'recarga-cell'}))),
+      {key:'camiones',label:'Salidas totales',cls:'total-cell'},
+      {key:'venta',label:'Pallets venta',pallet:true,cls:'venta-cell'},
+      {key:'cuenta_orden',label:'Pallets cta. y orden',pallet:true,cls:'cyo-cell'},
+      {key:'total',label:'Pallets totales',pallet:true,cls:'total-cell'}
+    ];
+    const byBranch = (rs,id) => rs.filter(r=>id==='TODAS'||String(r.sucursal_id)===id);
+    const metric = (def, rs, ps) => {
+      if (def.pallet) {
+        if (def.key!=='total') return palletSum(ps,def.key);
+        const a=palletSum(ps,'venta'),b=palletSum(ps,'cuenta_orden');
+        return a===null||b===null ? null : a+b;
+      }
+      const found=def.turn ? rs.filter(r=>r.nro_salida===def.turn) : rs;
+      return found.length ? sum(found,def.key) : null;
+    };
+    $('comparisonStatus').textContent = ids.length ? 'Totales registrados por sucursal y cobertura de cada año. Una suba o baja no implica por sí sola una mejora.' : 'Sin registros en ambos años para este período.';
+    $('comparisonBody').innerHTML = ids.map(id=>{
+      const current=byBranch(rows,id), old=byBranch(previousRows,id), cp=byBranch(palletRows,id),op=byBranch(previousPallets,id);
+      const coverage=rs=>{const ds=[...new Set(rs.map(r=>r.fecha))].sort();return ds.length ? `${ds.length} días (${ds[0]} a ${ds[ds.length-1]})` : 'sin registros';};
+      const label=id==='TODAS' ? 'Total seleccionado' : name(id);
+      const header=`<tr class="comparison-coverage"><th colspan="6">${esc(label)} · Operación ${year-1}: ${coverage(old)} / ${year}: ${coverage(current)}<br>Pallets ${year-1}: ${coverage(op)} / ${year}: ${coverage(cp)}</th></tr>`;
+      return header+definitions.map(def=>{
+        const before=metric(def,old,op),now=metric(def,current,cp),valid=before!==null&&now!==null;
+        const format=def.pallet ? palletFmt : v=>v===null?'—':fmt(v);
+        const delta=valid ? now-before : null;
+        const pct=!valid ? '—' : before===0 ? 'S/base' : `${delta>0?'+':''}${palletFmt(delta/before*100)} %`;
+        return `<tr><td>${esc(label)}</td><td class="${def.cls}">${def.label}</td><td>${format(before)}</td><td>${format(now)}</td><td>${delta===null?'—':(delta>0?'+':'')+format(delta)}</td><td class="${delta>0?'variation-up':delta<0?'variation-down':''}">${pct}</td></tr>`;
+      }).join('');
+    }).join('');
+  }
+  async function loadComparison(token, year, months) {
+    try {
+      const results=[];
+      for(let i=0;i<months.length;i+=3) {
+        const batch=await Promise.all(months.slice(i,i+3).map(mes=>json('/api/sync/operacion-camiones/mensual?'+new URLSearchParams({empresa_id:'1',sucursal_id:'TODAS',anio:String(year-1),mes,incluir_pallets:'1',comparativo:'1'}))));
+        if(token!==requestId) return;
+        results.push(...batch);
+      }
+      if(results.some(r=>!Array.isArray(r.filas))) throw new Error('Detalle inválido');
+      previousRows=results.flatMap(r=>r.filas);previousPallets=results.flatMap(r=>r.pallets||[]);comparisonState='ready';
+    } catch (_) {if(token!==requestId)return;comparisonState='error';}
+    renderComparison();
+  }
   async function load() {
     const token = ++requestId;
+    comparisonState='loading'; previousRows=[]; previousPallets=[];
+    $('comparison').hidden=true;
     $('results').hidden = true; $('export').disabled = true; $('load').disabled = true;
     $('status').className = ''; $('status').textContent = 'Consultando reparto y recargas…';
     try {
@@ -138,6 +200,7 @@
       if (token !== requestId) return;
       if (results.some(data=>!Array.isArray(data.filas))) throw new Error('La fuente no devolvió un detalle válido.');
       rows = results.flatMap(data=>data.filas); palletRows = results.flatMap(data=>data.pallets || []); render();
+      void loadComparison(token,Number(anio),months);
     } catch (error) {
       if (token !== requestId) return;
       rows = []; palletRows = []; visible = []; $('status').className = 'error'; $('status').textContent = error.message;

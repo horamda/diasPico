@@ -8,9 +8,18 @@ function get(id) {
   return elements.get(id);
 }
 const requests = [];
+const comparisonRequests = [];
+let comparisonData = {filas:[],pallets:[]};
+let comparisonFailure = false;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/static/dotacion-camiones.js'),'utf8'), {
   document:{getElementById:get}, Intl, Date, URLSearchParams, setTimeout,
-  fetch(url){return new Promise(resolve=>requests.push({url,resolve}));}
+  fetch(url){
+    if(url.includes('comparativo=1')) {
+      comparisonRequests.push(url);
+      return Promise.resolve({ok:!comparisonFailure,status:503,json:async()=>comparisonData});
+    }
+    return new Promise(resolve=>requests.push({url,resolve}));
+  }
 });
 const respond = (i,data) => requests[i].resolve({ok:true,json:async()=>data});
 const tick = () => new Promise(resolve=>setImmediate(resolve));
@@ -77,5 +86,18 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('palletMetrics').innerHTML,/Pallets cta. y orden<strong>2/);
   assert.match(get('totals').innerHTML,/<td class="venta-cell">—<\/td><td class="cyo-cell">2,0<\/td>/);
   assert.equal(get('results').hidden,false);
-  console.log('OK: recargas, promedios, sucursales, datos ausentes, concurrencia y errores.');
+  comparisonData={filas:[row('2',1,2,6,'2025-12-01')],pallets:[{fecha:'2025-12-01',sucursal_id:'2',venta:10,cuenta_orden:0}]};
+  get('year').value='2026';get('month').value='12';get('month').handlers.change();
+  respond(20,{filas:[row('2',1,3,9,'2026-12-01')],pallets:[{fecha:'2026-12-01',sucursal_id:'2',venta:15,cuenta_orden:2}]});await tick();
+  assert.match(comparisonRequests.at(-1),/anio=2025&mes=12/);
+  assert.match(get('comparisonHead').innerHTML,/<th>2025<\/th><th>2026<\/th>/);
+  assert.match(get('comparisonBody').innerHTML,/Pallets venta<\/td><td>10,0<\/td><td>15,0<\/td><td>\+5,0<\/td><td class="variation-up">\+50,0 %/);
+  assert.match(get('comparisonBody').innerHTML,/S\/base/);
+  assert.match(get('comparisonBody').innerHTML,/Recargas · Camiones<\/td><td>—<\/td><td>—<\/td>/);
+  comparisonFailure=true;
+  get('filters').handlers.submit({preventDefault(){}});
+  respond(21,{filas:[row('2',1,3,9,'2026-12-01')],pallets:[]});await tick();
+  assert.match(get('comparisonStatus').textContent,/No se pudo consultar/);
+  assert.equal(get('results').hidden,false);
+  console.log('OK: reporte, pallets, totalizadores y comparativo interanual.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
