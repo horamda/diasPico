@@ -25,8 +25,8 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   get('branch').value='2'; get('branch').handlers.change();
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
   assert.match(get('metrics').innerHTML,/Salidas totales<strong>3/);
-  get('month').value='2026-10'; get('month').handlers.change();
-  get('month').value='2026-09'; get('month').handlers.change();
+  get('month').value='10'; get('month').handlers.change();
+  get('month').value='09'; get('month').handlers.change();
   respond(3,{filas:[]}); await tick();
   respond(2,{filas:[row('2',2,99,99)]}); await tick();
   assert.equal(get('results').hidden,true); // Respuesta anterior no reemplaza el mes actual
@@ -35,5 +35,24 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   requests[4].resolve({ok:false,status:503}); await tick();
   assert.match(get('status').textContent,/HTTP 503/);
   assert.equal(get('results').hidden,true);
+  assert.match(get('year').innerHTML,/value="2025"/);
+  get('year').value='2025'; get('year').handlers.change();
+  assert.match(requests[5].url,/anio=2025/);
+  respond(5,{filas:[row('2',1,4,8,'2025-09-01'),row('2',2,2,3,'2025-09-01')]}); await tick();
+  assert.match(get('detail').innerHTML,/01\/09\/2025/);
+  assert.match(get('peopleChart').innerHTML,/Recargas: 3/);
+  assert.match(get('chart').innerHTML,/sin registro/);
+  get('month').value='ALL'; get('month').handlers.change();
+  for(let batch=0;batch<4;batch++) {
+    for(let j=0;j<3;j++) {
+      const index=6+batch*3+j;
+      assert.match(requests[index].url,/anio=2025/);
+      respond(index,{filas:batch===0&&j===0 ? [row('2',2,7,14,'2025-01-03')] : []});
+    }
+    await tick();
+  }
+  assert.match(get('metrics').innerHTML,/Salidas totales<strong>7/);
+  assert.match(get('chart').innerHTML,/Salidas por mes/);
+  assert.match(get('status').textContent,/2025/);
   console.log('OK: recargas, promedios, sucursales, datos ausentes, concurrencia y errores.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
