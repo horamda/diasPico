@@ -38,6 +38,14 @@ _DEFAULT_MODULES = (
         'orden': 10,
     },
     {
+        'codigo': 'dotacion_camiones',
+        'titulo': 'Dotación y camiones',
+        'descripcion': 'Reparto y recargas por día y sucursal: camiones, choferes, ayudantes y dotación.',
+        'ruta': '/static/dotacion-camiones.html',
+        'image_url': '',
+        'orden': 15,
+    },
+    {
         'codigo': 'cluster_clientes',
         'titulo': 'Cluster de Clientes',
         'descripcion': 'Segmentacion DPO, score logistico-comercial y plan de servicio por cliente.',
@@ -174,7 +182,7 @@ def ensure_tables() -> None:
                 # Conservar acceso para usuarios ya creados en modulos
                 # operativos agregados despues del setup inicial.
                 cur.execute(
-                    "SELECT id FROM portal_modulos WHERE codigo IN ('importaciones_datos', 'control_stock', 'analisis_pedidos')"
+                    "SELECT id FROM portal_modulos WHERE codigo IN ('importaciones_datos', 'control_stock', 'analisis_pedidos', 'dotacion_camiones')"
                 )
                 for import_module in cur.fetchall() or []:
                     cur.execute(

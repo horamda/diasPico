@@ -1,0 +1,39 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const elements = new Map();
+function get(id) {
+  if (!elements.has(id)) elements.set(id, {value:id === 'branch' ? 'TODAS' : '', handlers:{}, addEventListener(event, fn){this.handlers[event]=fn;}});
+  return elements.get(id);
+}
+const requests = [];
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/static/dotacion-camiones.js'),'utf8'), {
+  document:{getElementById:get}, Intl, Date, URLSearchParams, setTimeout,
+  fetch(url){return new Promise(resolve=>requests.push({url,resolve}));}
+});
+const respond = (i,data) => requests[i].resolve({ok:true,json:async()=>data});
+const tick = () => new Promise(resolve=>setImmediate(resolve));
+const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({sucursal_id,nro_salida,camiones,personas,fecha,choferes:camiones,ayudantes:personas-camiones});
+(async()=>{
+  respond(0,{anio_mas_reciente:2026,mes_mas_reciente:11}); await tick();
+  respond(1,{filas:[row('1',1,5,12),row('1',2,2,4),row('2',1,3,7),row('1',1,1,2,'2026-11-03')]}); await tick();
+  assert.match(get('metrics').innerHTML,/Recargas · salidas<strong>2/);
+  assert.match(get('metrics').innerHTML,/Salidas totales<strong>11/);
+  assert.match(get('branches').innerHTML,/Dotación \/ día <b>7<\/b>/); // CC reparto: (12+2)/2
+  assert.match(get('detail').innerHTML, /<td>—<\/td>/); // Recarga ausente, no cero
+  get('branch').value='2'; get('branch').handlers.change();
+  assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
+  assert.match(get('metrics').innerHTML,/Salidas totales<strong>3/);
+  get('month').value='2026-10'; get('month').handlers.change();
+  get('month').value='2026-09'; get('month').handlers.change();
+  respond(3,{filas:[]}); await tick();
+  respond(2,{filas:[row('2',2,99,99)]}); await tick();
+  assert.equal(get('results').hidden,true); // Respuesta anterior no reemplaza el mes actual
+  assert.equal(get('export').disabled,true);
+  get('filters').handlers.submit({preventDefault(){}});
+  requests[4].resolve({ok:false,status:503}); await tick();
+  assert.match(get('status').textContent,/HTTP 503/);
+  assert.equal(get('results').hidden,true);
+  console.log('OK: recargas, promedios, sucursales, datos ausentes, concurrencia y errores.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

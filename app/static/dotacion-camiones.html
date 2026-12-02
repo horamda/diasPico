@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dotación y camiones · Operación diaria</title>
+  <link rel="icon" href="/static/icons/favicon.ico">
+  <link rel="stylesheet" href="dotacion-camiones.css">
+  <script src="dotacion-camiones.js" defer></script>
+</head>
+<body>
+<main>
+  <header><div><p class="eyebrow">OPERACIÓN LOGÍSTICA / CONSULTA DIARIA</p><h1>Dotación y camiones</h1><p>Reparto y recargas, día por día y por sucursal.</p></div><a href="/dias-pico">Volver a Días Pico ↗</a></header>
+  <form id="filters" class="panel filters">
+    <label>Mes<input id="month" type="month" required></label>
+    <label>Sucursal<select id="branch"><option value="TODAS">Todas las sucursales</option><option value="1">Casa Central</option><option value="2">Dolores</option></select></label>
+    <button id="load" type="submit">Consultar</button>
+    <button id="export" type="button" class="secondary" disabled>Descargar CSV</button>
+  </form>
+  <p id="status" role="status" aria-live="polite">Cargando períodos disponibles…</p>
+  <section id="results" hidden>
+    <div id="metrics" class="metrics"></div>
+    <section class="panel"><div class="section-heading"><h2>Resumen por sucursal</h2><span>Promedios sobre días con registro de cada salida</span></div><div id="branches" class="branches"></div></section>
+    <section class="panel"><div class="section-heading"><h2>Camiones por día</h2><span><i class="dot reparto"></i> Reparto <i class="dot recarga"></i> Recargas</span></div><p class="muted">Cada barra suma los registros de salida de las sucursales seleccionadas.</p><div id="chart" class="chart"></div></section>
+    <section class="panel"><div class="section-heading"><h2>Detalle diario por sucursal</h2><span>— = sin registro para esa salida</span></div>
+      <div class="table-scroll"><table><thead><tr><th rowspan="2" scope="col">Fecha</th><th rowspan="2" scope="col">Sucursal</th><th colspan="4" scope="colgroup" class="reparto-head">Reparto · 1.ª salida</th><th colspan="4" scope="colgroup" class="recarga-head">Recargas · 2.ª salida</th><th rowspan="2" scope="col">Salidas totales</th></tr><tr><th>Camiones</th><th>Choferes</th><th>Ayudantes</th><th>Dotación</th><th>Camiones</th><th>Choferes</th><th>Ayudantes</th><th>Dotación</th></tr></thead><tbody id="detail"></tbody></table></div>
+    </section>
+  </section>
+  <aside class="panel notes"><h2>Cómo leer los datos</h2><p>Fuente: operación de camiones ya sincronizada en el proyecto. Primera salida: reparto. Segunda salida: recargas. Consultar esta página no ejecuta una sincronización.</p><p>“Camiones” cuenta registros de salida por chofer; no identifica patentes únicas. El total suma reparto y recargas: un vehículo puede salir más de una vez. Dotación cuenta las asignaciones de chofer y ayudantes por salida, no personas únicas entre salidas o días.</p><p>Un día sin registros no se considera una operación de cero camiones. Los promedios excluyen días sin datos. La página muestra dotación operativa registrada, no personal disponible ni ausentismo.</p></aside>
+</main>
+</body>
+</html>
