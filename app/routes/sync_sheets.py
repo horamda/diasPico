@@ -79,6 +79,10 @@ def operacion_mensual():
     mes  = request.args.get("mes",  type=int)
     if not anio or not mes:
         return jsonify({"error": "anio y mes requeridos"}), 400
-    return _json_call(lambda: {
-        "filas": op_repo.get_detalle_mensual(empresa_id, sucursal_id, anio, mes)
-    })
+    def _detalle():
+        result = {"filas": op_repo.get_detalle_mensual(empresa_id, sucursal_id, anio, mes)}
+        if request.args.get('incluir_pallets') == '1':
+            from app.services.dotacion_pallets_svc import get_pallets_diarios
+            result['pallets'] = get_pallets_diarios(anio, mes, sucursal_id)
+        return result
+    return _json_call(_detalle)

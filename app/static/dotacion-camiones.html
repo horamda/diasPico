@@ -23,18 +23,23 @@
   <p id="status" role="status" aria-live="polite">Cargando períodos disponibles…</p>
   <section id="results" hidden>
     <div id="metrics" class="metrics"></div>
+    <div id="palletMetrics" class="metrics pallet-metrics"></div>
+    <p id="palletStatus" class="muted" role="status"></p>
     <section class="panel"><div class="section-heading"><h2>Resumen por sucursal</h2><span>Promedios sobre días con registro de cada salida</span></div><div id="branches" class="branches"></div></section>
     <p class="muted">Vista mensual: valores diarios. Año completo: acumulados por mes. La dotación acumulada representa asignaciones, no personas únicas. Las barras suman únicamente las sucursales con registros; consultá el detalle para revisar faltantes.</p>
     <div class="charts-grid">
       <section class="panel"><div class="section-heading"><h2>Camiones · reparto y recargas</h2><span>Registros de salida</span></div><div id="chart" class="chart"></div></section>
       <section class="panel"><div class="section-heading"><h2>Dotación por salida</h2><span>Asignaciones de personas</span></div><div id="peopleChart" class="chart"></div></section>
       <section class="panel wide"><div class="section-heading"><h2>Comparación por sucursal</h2><span>Salidas acumuladas del período</span></div><div id="branchChart" class="chart"></div></section>
+      <section class="panel wide"><div class="section-heading"><h2>Pallets · venta y cuenta y orden</h2><span>Totales documentados por día o mes</span></div><div id="palletChart" class="chart"></div></section>
     </div>
     <section class="panel"><div class="section-heading"><h2>Detalle diario por sucursal</h2><span>— = sin registro para esa salida</span></div>
-      <div class="table-scroll"><table><thead><tr><th rowspan="2" scope="col">Fecha</th><th rowspan="2" scope="col">Sucursal</th><th colspan="4" scope="colgroup" class="reparto-head">Reparto · 1.ª salida</th><th colspan="4" scope="colgroup" class="recarga-head">Recargas · 2.ª salida</th><th rowspan="2" scope="col">Salidas totales</th></tr><tr><th>Camiones</th><th>Choferes</th><th>Ayudantes</th><th>Dotación</th><th>Camiones</th><th>Choferes</th><th>Ayudantes</th><th>Dotación</th></tr></thead><tbody id="detail"></tbody></table></div>
+      <p class="muted">Acumulados por sucursal desde el inicio del período seleccionado. Los pallets no se asignan a reparto o recargas: la fuente no informa ese vínculo.</p>
+      <div class="table-scroll"><table><thead><tr><th rowspan="2" scope="col">Fecha</th><th rowspan="2" scope="col">Sucursal</th><th colspan="4" scope="colgroup" class="reparto-head">Reparto · 1.ª salida</th><th colspan="4" scope="colgroup" class="recarga-head">Recargas · 2.ª salida</th><th rowspan="2" scope="col" class="total-cell">Salidas totales</th><th colspan="3" scope="colgroup">Pallets del día</th><th colspan="2" scope="colgroup">Pallets acumulados</th></tr><tr><th class="reparto-cell">Camiones</th><th class="reparto-cell">Choferes</th><th class="reparto-cell">Ayudantes</th><th class="reparto-cell">Dotación</th><th class="recarga-cell">Camiones</th><th class="recarga-cell">Choferes</th><th class="recarga-cell">Ayudantes</th><th class="recarga-cell">Dotación</th><th class="venta-cell">Venta</th><th class="cyo-cell">Cta. y orden</th><th class="total-cell">Total</th><th class="venta-cell">Venta</th><th class="cyo-cell">Cta. y orden</th></tr></thead><tbody id="detail"></tbody></table></div>
     </section>
   </section>
   <aside class="panel notes"><h2>Cómo leer los datos</h2><p>Fuente: operación de camiones ya sincronizada en el proyecto. Primera salida: reparto. Segunda salida: recargas. Consultar esta página no ejecuta una sincronización.</p><p>“Camiones” cuenta registros de salida por chofer; no identifica patentes únicas. El total suma reparto y recargas: un vehículo puede salir más de una vez. Dotación cuenta las asignaciones de chofer y ayudantes por salida, no personas únicas entre salidas o días.</p><p>Un día sin registros no se considera una operación de cero camiones. Los promedios excluyen días sin datos. La página muestra dotación operativa registrada, no personal disponible ni ausentismo.</p></aside>
+  <p class="muted">Pallets equivalentes = bultos / bultos por pallet del maestro actual. Cuenta y orden: RMCYO o detalle “cuenta…orden”, incluidos sus remitos; venta: resto de la mercadería, excluyendo otros remitos y comodatos. No son pallets físicos verificados ni volumen neto de rechazos.</p>
 </main>
 </body>
 </html>

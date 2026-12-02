@@ -21,7 +21,7 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('metrics').innerHTML,/Recargas · salidas<strong>2/);
   assert.match(get('metrics').innerHTML,/Salidas totales<strong>11/);
   assert.match(get('branches').innerHTML,/Dotación \/ día <b>7<\/b>/); // CC reparto: (12+2)/2
-  assert.match(get('detail').innerHTML, /<td>—<\/td>/); // Recarga ausente, no cero
+  assert.match(get('detail').innerHTML, /<td class="recarga-cell">—<\/td>/); // Recarga ausente, no cero
   get('branch').value='2'; get('branch').handlers.change();
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
   assert.match(get('metrics').innerHTML,/Salidas totales<strong>3/);
@@ -54,5 +54,25 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('metrics').innerHTML,/Salidas totales<strong>7/);
   assert.match(get('chart').innerHTML,/Salidas por mes/);
   assert.match(get('status').textContent,/2025/);
+  get('branch').value='TODAS';
+  get('month').value='01'; get('month').handlers.change();
+  assert.match(requests[18].url,/incluir_pallets=1/);
+  respond(18,{filas:[row('1',1,4,8,'2025-01-01'),row('1',2,2,4,'2025-01-01')],pallets:[
+    {fecha:'2025-01-01',sucursal_id:'1',venta:10.5,cuenta_orden:2,faltantes_venta:0,faltantes_cuenta_orden:0},
+    {fecha:'2025-01-02',sucursal_id:'1',venta:3,cuenta_orden:1,faltantes_venta:0,faltantes_cuenta_orden:0},
+    {fecha:'2025-01-01',sucursal_id:'2',venta:20,cuenta_orden:5,faltantes_venta:0,faltantes_cuenta_orden:0}
+  ]}); await tick();
+  assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>33,5/); // No duplica por salida
+  assert.match(get('detail').innerHTML,/02\/01\/2025/); // Dia sin dotacion
+  assert.match(get('detail').innerHTML,/<td class="venta-cell">13,5<\/td><td class="cyo-cell">3<\/td>/); // Acumulado CC separado de Dolores
+  get('branch').value='2'; get('branch').handlers.change();
+  assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>20/);
+  assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
+  get('month').value='02'; get('month').handlers.change();
+  respond(19,{filas:[],pallets:[{fecha:'2025-02-01',sucursal_id:'2',venta:null,cuenta_orden:2,faltantes_venta:1,faltantes_cuenta_orden:0}]}); await tick();
+  assert.match(get('palletStatus').textContent,/1 líneas/);
+  assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>—/);
+  assert.match(get('palletMetrics').innerHTML,/Pallets cta. y orden<strong>2/);
+  assert.equal(get('results').hidden,false);
   console.log('OK: recargas, promedios, sucursales, datos ausentes, concurrencia y errores.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

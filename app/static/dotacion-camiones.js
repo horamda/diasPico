@@ -5,16 +5,18 @@
   const fmt = n => new Intl.NumberFormat('es-AR', {maximumFractionDigits: 1}).format(n);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const name = id => names[id] || `Sucursal ${id}`;
-  let rows = [], visible = [], requestId = 0;
+  let rows = [], palletRows = [], visible = [], requestId = 0;
+  const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {maximumFractionDigits:2}).format(value);
+  const palletSum = (rs, field) => !rs.length || rs.some(r=>r[field] === null) ? null : sum(rs, field);
   let periods = [], periodWarning = '';
   const period = () => `${$('year').value}${$('month').value === 'ALL' ? ' · Año completo' : '-' + $('month').value}`;
   const sum = (rs, key) => rs.reduce((n, r) => n + Number(r[key] || 0), 0);
-  function drawChart(id, labels, series, title) {
+  function drawChart(id, labels, series, title, seriesNames = ['Reparto','Recargas']) {
     const width = Math.max(640, labels.length * 30 + 65), height = 280;
     const left = 45, top = 20, plotHeight = 205, step = (width - left - 15) / labels.length;
     const maximum = Math.max(1, ...series.flat().filter(v => v !== null));
     const ceiling = Math.ceil(maximum / 4) * 4;
-    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}. Reparto azul, recargas naranja. Sin registro: guion.</title>`;
+    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}. ${esc(seriesNames.join(' y '))}. Sin dato completo: guion.</title>`;
     for (let i = 0; i <= 4; i++) {
       const y = top + plotHeight - plotHeight * i / 4;
       svg += `<line class="grid" x1="${left}" x2="${width-10}" y1="${y}" y2="${y}"/><text x="${left-8}" y="${y+4}" text-anchor="end">${fmt(ceiling*i/4)}</text>`;
@@ -25,16 +27,16 @@
         const value = values[index], barWidth = Math.min(32, step * .32);
         const bx = x + step / 2 + (s === 0 ? -barWidth-1 : 1);
         if (value === null) {
-          svg += `<text x="${bx+barWidth/2}" y="${top+plotHeight-3}" text-anchor="middle"><title>${esc(label)} · ${s ? 'Recargas' : 'Reparto'}: sin registro</title>—</text>`;
+          svg += `<text x="${bx+barWidth/2}" y="${top+plotHeight-3}" text-anchor="middle"><title>${esc(label)} · ${esc(seriesNames[s])}: sin registro o incompleto</title>—</text>`;
         } else {
           const h = value/ceiling*plotHeight;
-          svg += `<rect tabindex="0" class="series-${s+1}" x="${bx}" y="${top+plotHeight-h}" width="${barWidth}" height="${Math.max(h,1)}" rx="2"><title>${esc(label)} · ${s ? 'Recargas' : 'Reparto'}: ${fmt(value)}</title></rect>`;
+          svg += `<rect tabindex="0" class="series-${s+1}" x="${bx}" y="${top+plotHeight-h}" width="${barWidth}" height="${Math.max(h,1)}" rx="2"><title>${esc(label)} · ${esc(seriesNames[s])}: ${palletFmt(value)}</title></rect>`;
         }
       });
       svg += `<text x="${x+step/2}" y="${top+plotHeight+22}" text-anchor="middle">${esc(label)}</text>`;
     });
     svg += '</svg>';
-    $(id).innerHTML = '<div class="legend"><span><i class="dot reparto"></i>Reparto</span><span><i class="dot recarga"></i>Recargas</span><span>— Sin registro</span></div>' + svg;
+    $(id).innerHTML = `<div class="legend"><span><i class="dot reparto"></i>${esc(seriesNames[0])}</span><span><i class="dot recarga"></i>${esc(seriesNames[1])}</span><span>— Sin dato completo</span></div>` + svg;
   }
   async function json(url) {
     const response = await fetch(url, {headers: {Accept: 'application/json'}});
@@ -46,18 +48,39 @@
   function render() {
     const branch = $('branch').value;
     const filtered = rows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
+    const pallets = palletRows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
     const groups = new Map();
     for (const r of filtered) {
       const key = `${r.fecha}|${r.sucursal_id}`;
       if (!groups.has(key)) groups.set(key, {fecha:r.fecha, sucursal_id:String(r.sucursal_id)});
       groups.get(key)[`s${r.nro_salida}`] = r;
     }
+    for (const r of pallets) {
+      const key = `${r.fecha}|${r.sucursal_id}`;
+      if (!groups.has(key)) groups.set(key, {fecha:r.fecha,sucursal_id:String(r.sucursal_id)});
+      groups.get(key).pallets = r;
+    }
     visible = [...groups.values()].sort((a,b) => a.fecha.localeCompare(b.fecha) || a.sucursal_id.localeCompare(b.sucursal_id));
+    const accumulated = new Map();
+    for (const row of visible) {
+      if (!accumulated.has(row.sucursal_id)) accumulated.set(row.sucursal_id, {venta:0,cuenta_orden:0,seen:false});
+      const acc = accumulated.get(row.sucursal_id);
+      if (row.pallets) {
+        acc.seen = true;
+        for (const key of ['venta','cuenta_orden']) acc[key] = acc[key] === null || row.pallets[key] === null ? null : acc[key] + row.pallets[key];
+      }
+      row.acum_venta = acc.seen ? acc.venta : null;
+      row.acum_cuenta_orden = acc.seen ? acc.cuenta_orden : null;
+    }
     $('results').hidden = !visible.length;
     $('export').disabled = !visible.length;
     $('status').className = '';
     $('status').textContent = visible.length ? `${visible.length} registros de día/sucursal · ${period()} · Datos sincronizados disponibles` : `No hay registros para ${period()} y esta sucursal. Esto no significa que no haya habido operación.`;
     if (!visible.length) return;
+    const pv = palletSum(pallets,'venta'), pc = palletSum(pallets,'cuenta_orden');
+    $('palletMetrics').innerHTML = [['Pallets venta',pv],['Pallets cta. y orden',pc],['Pallets totales',pv===null||pc===null ? null : pv+pc]].map(([label,value])=>`<article class="metric">${label}<strong>${palletFmt(value)}</strong><small>Acumulado documentado del período</small></article>`).join('');
+    const missing = sum(pallets,'faltantes_venta')+sum(pallets,'faltantes_cuenta_orden');
+    $('palletStatus').textContent = missing ? `${missing} líneas sin equivalencia de pallet o artículo: los totales afectados y sus acumulados se muestran como —. Revisá el maestro de artículos.` : 'Pallets según fecha del comprobante. — indica que no hay registros; 0 indica registros sin pallets de esa categoría.';
     const first = filtered.filter(r => r.nro_salida === 1), second = filtered.filter(r => r.nro_salida === 2);
     const dates = [...new Set(filtered.map(r => r.fecha))].sort();
     const cards = [ ['Reparto · salidas', sum(first,'camiones'), 'Acumulado de primera salida'], ['Recargas · salidas', sum(second,'camiones'), 'Acumulado de segunda salida'], ['Salidas totales', sum(filtered,'camiones'), 'Reparto + recargas; no vehículos únicos'], ['Días con registros', dates.length, 'Al menos una sucursal con datos'] ];
@@ -76,9 +99,14 @@
     const values = field => [first,second].map(rs=>keys.map(k=>{const group=rs.filter(r=>r.fecha.startsWith(k));return group.length ? sum(group,field) : null;}));
     drawChart('chart', labels, values('camiones'), annual ? 'Salidas por mes' : 'Salidas por día');
     drawChart('peopleChart', labels, values('personas'), annual ? 'Asignaciones de dotación por mes' : 'Dotación por día');
+    drawChart('palletChart', labels, ['venta','cuenta_orden'].map(field=>keys.map(k=>palletSum(pallets.filter(r=>r.fecha.startsWith(k)),field))), annual ? 'Pallets por mes' : 'Pallets por día', ['Venta','Cta. y orden']);
     const ids = [...new Set(filtered.map(r=>String(r.sucursal_id)))].sort();
     drawChart('branchChart', ids.map(name), [first,second].map(rs=>ids.map(id=>{const group=rs.filter(r=>String(r.sucursal_id)===id);return group.length ? sum(group,'camiones') : null;})), 'Salidas acumuladas por sucursal');
-    $('detail').innerHTML = visible.map(r => `<tr><td>${esc(r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(r.sucursal_id))}</td>${[1,2].map(t => ['camiones','choferes','ayudantes','personas'].map(k=>`<td>${r[`s${t}`] ? fmt(r[`s${t}`][k]) : '—'}</td>`).join('')).join('')}<td><b>${fmt((r.s1?.camiones || 0)+(r.s2?.camiones || 0))}</b></td></tr>`).join('');
+    $('detail').innerHTML = visible.map(r => `<tr><td>${esc(r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(r.sucursal_id))}</td>${[1,2].map(t => ['camiones','choferes','ayudantes','personas'].map(k=>`<td class="${t===1?'reparto-cell':'recarga-cell'}">${r[`s${t}`] ? fmt(r[`s${t}`][k]) : '—'}</td>`).join('')).join('')}<td class="total-cell"><b>${r.s1||r.s2 ? fmt((r.s1?.camiones || 0)+(r.s2?.camiones || 0)) : '—'}</b></td>${palletCells(r).map((value,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(value)}</td>`).join('')}</tr>`).join('');
+  }
+  function palletCells(r) {
+    const v=r.pallets?.venta ?? null, c=r.pallets?.cuenta_orden ?? null;
+    return [v,c,v===null||c===null ? null : v+c,r.acum_venta,r.acum_cuenta_orden];
   }
   async function load() {
     const token = ++requestId;
@@ -90,16 +118,16 @@
       const results = [];
       // Limitar consultas concurrentes para no saturar el pool de conexiones.
       for (let i=0; i<months.length; i+=3) {
-        const batch = await Promise.all(months.slice(i,i+3).map(mes=>json('/api/sync/operacion-camiones/mensual?' + new URLSearchParams({empresa_id:'1',sucursal_id:'TODAS',anio,mes}))));
+        const batch = await Promise.all(months.slice(i,i+3).map(mes=>json('/api/sync/operacion-camiones/mensual?' + new URLSearchParams({empresa_id:'1',sucursal_id:'TODAS',anio,mes,incluir_pallets:'1'}))));
         if (token !== requestId) return;
         results.push(...batch);
       }
       if (token !== requestId) return;
       if (results.some(data=>!Array.isArray(data.filas))) throw new Error('La fuente no devolvió un detalle válido.');
-      rows = results.flatMap(data=>data.filas); render();
+      rows = results.flatMap(data=>data.filas); palletRows = results.flatMap(data=>data.pallets || []); render();
     } catch (error) {
       if (token !== requestId) return;
-      rows = []; visible = []; $('status').className = 'error'; $('status').textContent = error.message;
+      rows = []; palletRows = []; visible = []; $('status').className = 'error'; $('status').textContent = error.message;
     } finally { if (token === requestId) $('load').disabled = false; }
   }
   $('filters').addEventListener('submit', e => {e.preventDefault(); load();});
@@ -111,7 +139,7 @@
   $('month').addEventListener('change', () => {if ($('month').value) load();});
   $('year').addEventListener('change', () => {updateCoverage(); load();});
   $('export').addEventListener('click', () => {
-    const csv = [['Fecha','Sucursal','Camiones reparto','Choferes reparto','Ayudantes reparto','Dotación reparto','Camiones recargas','Choferes recargas','Ayudantes recargas','Dotación recargas','Salidas totales'], ...visible.map(r=>[r.fecha,name(r.sucursal_id),...[1,2].flatMap(t=>['camiones','choferes','ayudantes','personas'].map(k=>r[`s${t}`]?.[k] ?? '')), (r.s1?.camiones||0)+(r.s2?.camiones||0)])];
+    const csv = [['Fecha','Sucursal','Camiones reparto','Choferes reparto','Ayudantes reparto','Dotación reparto','Camiones recargas','Choferes recargas','Ayudantes recargas','Dotación recargas','Salidas totales','Pallets venta día','Pallets cta. y orden día','Pallets total día','Pallets venta acumulados','Pallets cta. y orden acumulados'], ...visible.map(r=>[r.fecha,name(r.sucursal_id),...[1,2].flatMap(t=>['camiones','choferes','ayudantes','personas'].map(k=>r[`s${t}`]?.[k] ?? '')), r.s1||r.s2 ? (r.s1?.camiones||0)+(r.s2?.camiones||0) : '', ...palletCells(r).map(v=>v===null ? '' : Number(v.toFixed(2)))])];
     const body = csv.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}));
     const a = document.createElement('a'); a.href=url; a.download=`dotacion-camiones-${$('year').value}-${$('month').value}-${$('branch').value}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
