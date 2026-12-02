@@ -64,15 +64,18 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   ]}); await tick();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>33,5/); // No duplica por salida
   assert.match(get('detail').innerHTML,/02\/01\/2025/); // Dia sin dotacion
-  assert.match(get('detail').innerHTML,/<td class="venta-cell">13,5<\/td><td class="cyo-cell">3<\/td>/); // Acumulado CC separado de Dolores
+  assert.match(get('detail').innerHTML,/<td class="venta-cell">13,5<\/td><td class="cyo-cell">3,0<\/td>/); // Acumulado CC separado de Dolores
+  assert.match(get('totals').innerHTML,/<td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td><td class="total-cell">41,5<\/td><td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td>/);
   get('branch').value='2'; get('branch').handlers.change();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>20/);
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
+  assert.match(get('totals').innerHTML,/<td class="venta-cell">20,0<\/td><td class="cyo-cell">5,0<\/td>/);
   get('month').value='02'; get('month').handlers.change();
   respond(19,{filas:[],pallets:[{fecha:'2025-02-01',sucursal_id:'2',venta:null,cuenta_orden:2,faltantes_venta:1,faltantes_cuenta_orden:0}]}); await tick();
   assert.match(get('palletStatus').textContent,/1 líneas/);
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>—/);
   assert.match(get('palletMetrics').innerHTML,/Pallets cta. y orden<strong>2/);
+  assert.match(get('totals').innerHTML,/<td class="venta-cell">—<\/td><td class="cyo-cell">2,0<\/td>/);
   assert.equal(get('results').hidden,false);
   console.log('OK: recargas, promedios, sucursales, datos ausentes, concurrencia y errores.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -6,7 +6,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const name = id => names[id] || `Sucursal ${id}`;
   let rows = [], palletRows = [], visible = [], requestId = 0;
-  const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {maximumFractionDigits:2}).format(value);
+  const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1}).format(value);
   const palletSum = (rs, field) => !rs.length || rs.some(r=>r[field] === null) ? null : sum(rs, field);
   let periods = [], periodWarning = '';
   const period = () => `${$('year').value}${$('month').value === 'ALL' ? ' · Año completo' : '-' + $('month').value}`;
@@ -19,7 +19,7 @@
     let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}. ${esc(seriesNames.join(' y '))}. Sin dato completo: guion.</title>`;
     for (let i = 0; i <= 4; i++) {
       const y = top + plotHeight - plotHeight * i / 4;
-      svg += `<line class="grid" x1="${left}" x2="${width-10}" y1="${y}" y2="${y}"/><text x="${left-8}" y="${y+4}" text-anchor="end">${fmt(ceiling*i/4)}</text>`;
+      svg += `<line class="grid" x1="${left}" x2="${width-10}" y1="${y}" y2="${y}"/><text x="${left-8}" y="${y+4}" text-anchor="end">${id === 'palletChart' ? palletFmt(ceiling*i/4) : fmt(ceiling*i/4)}</text>`;
     }
     labels.forEach((label, index) => {
       const x = left + index * step;
@@ -102,7 +102,20 @@
     drawChart('palletChart', labels, ['venta','cuenta_orden'].map(field=>keys.map(k=>palletSum(pallets.filter(r=>r.fecha.startsWith(k)),field))), annual ? 'Pallets por mes' : 'Pallets por día', ['Venta','Cta. y orden']);
     const ids = [...new Set(filtered.map(r=>String(r.sucursal_id)))].sort();
     drawChart('branchChart', ids.map(name), [first,second].map(rs=>ids.map(id=>{const group=rs.filter(r=>String(r.sucursal_id)===id);return group.length ? sum(group,'camiones') : null;})), 'Salidas acumuladas por sucursal');
+    renderTotals();
     $('detail').innerHTML = visible.map(r => `<tr><td>${esc(r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(r.sucursal_id))}</td>${[1,2].map(t => ['camiones','choferes','ayudantes','personas'].map(k=>`<td class="${t===1?'reparto-cell':'recarga-cell'}">${r[`s${t}`] ? fmt(r[`s${t}`][k]) : '—'}</td>`).join('')).join('')}<td class="total-cell"><b>${r.s1||r.s2 ? fmt((r.s1?.camiones || 0)+(r.s2?.camiones || 0)) : '—'}</b></td>${palletCells(r).map((value,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(value)}</td>`).join('')}</tr>`).join('');
+  }
+  function renderTotals() {
+    const turnTotals = [1,2].map(t => {
+      const records = visible.map(r=>r[`s${t}`]).filter(Boolean);
+      return ['camiones','choferes','ayudantes','personas'].map(k=>`<td class="${t===1?'reparto-cell':'recarga-cell'}">${records.length ? fmt(sum(records,k)) : '—'}</td>`).join('');
+    }).join('');
+    const records = visible.flatMap(r=>[r.s1,r.s2].filter(Boolean));
+    const pallets = visible.map(r=>r.pallets).filter(Boolean);
+    const venta = palletSum(pallets,'venta'), cyo = palletSum(pallets,'cuenta_orden');
+    // Acumulados finales del período, nunca la suma de acumulados diarios.
+    const values = [venta,cyo,venta===null||cyo===null ? null : venta+cyo,venta,cyo];
+    $('totals').innerHTML = `<tr><th colspan="2" scope="row">TOTAL DEL PERÍODO</th>${turnTotals}<td class="total-cell">${records.length ? fmt(sum(records,'camiones')) : '—'}</td>${values.map((v,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(v)}</td>`).join('')}</tr>`;
   }
   function palletCells(r) {
     const v=r.pallets?.venta ?? null, c=r.pallets?.cuenta_orden ?? null;
@@ -139,7 +152,7 @@
   $('month').addEventListener('change', () => {if ($('month').value) load();});
   $('year').addEventListener('change', () => {updateCoverage(); load();});
   $('export').addEventListener('click', () => {
-    const csv = [['Fecha','Sucursal','Camiones reparto','Choferes reparto','Ayudantes reparto','Dotación reparto','Camiones recargas','Choferes recargas','Ayudantes recargas','Dotación recargas','Salidas totales','Pallets venta día','Pallets cta. y orden día','Pallets total día','Pallets venta acumulados','Pallets cta. y orden acumulados'], ...visible.map(r=>[r.fecha,name(r.sucursal_id),...[1,2].flatMap(t=>['camiones','choferes','ayudantes','personas'].map(k=>r[`s${t}`]?.[k] ?? '')), r.s1||r.s2 ? (r.s1?.camiones||0)+(r.s2?.camiones||0) : '', ...palletCells(r).map(v=>v===null ? '' : Number(v.toFixed(2)))])];
+    const csv = [['Fecha','Sucursal','Camiones reparto','Choferes reparto','Ayudantes reparto','Dotación reparto','Camiones recargas','Choferes recargas','Ayudantes recargas','Dotación recargas','Salidas totales','Pallets venta día','Pallets cta. y orden día','Pallets total día','Pallets venta acumulados','Pallets cta. y orden acumulados'], ...visible.map(r=>[r.fecha,name(r.sucursal_id),...[1,2].flatMap(t=>['camiones','choferes','ayudantes','personas'].map(k=>r[`s${t}`]?.[k] ?? '')), r.s1||r.s2 ? (r.s1?.camiones||0)+(r.s2?.camiones||0) : '', ...palletCells(r).map(v=>v===null ? '' : v.toFixed(1).replace('.', ','))])];
     const body = csv.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}));
     const a = document.createElement('a'); a.href=url; a.download=`dotacion-camiones-${$('year').value}-${$('month').value}-${$('branch').value}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
