@@ -101,6 +101,18 @@
       }
       simulation.getColumn(13).width=34;simulation.getColumn(14).width=42;
     }
+    const reductionTable = document.getElementById('reductionTable');
+    if (reductionTable?.rows && !document.getElementById('reductionPanel').hidden) {
+      const reduction = sheet('Menos equipos',9);
+      reduction.mergeCells('A3:I3');reduction.getCell('A3').value=document.getElementById('reductionStatus').textContent;
+      reduction.getCell('A3').alignment={wrapText:true};reduction.getRow(3).height=48;
+      let line=table(reduction,reductionTable,4)+2;
+      for (const note of document.querySelectorAll('#reductionPanel > p.muted')) {
+        reduction.mergeCells(line,1,line,9);reduction.getCell(line,1).value=note.textContent;
+        reduction.getCell(line,1).alignment={wrapText:true};reduction.getRow(line++).height=70;
+      }
+      reduction.getColumn(1).width=28;reduction.getColumn(9).width=50;
+    }
     // Capture the displayed report before asynchronous image conversion or filter changes.
     const charts=[...document.querySelectorAll('.chart svg')].map(svg=>({title:svg.closest('section').querySelector('h2').textContent,legend:svg.parentElement.querySelector('.legend').textContent,snapshot:chartSnapshot(svg)}));
     const graphs=sheet('Gráficos',12);let anchor=4;

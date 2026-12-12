@@ -64,9 +64,19 @@
       <p id="simulationMethod" class="muted">Proyectamos la venta de cada día con el aumento elegido y mantenemos cuenta y orden constante. Para estimar recursos usamos el volumen total (venta + cuenta y orden) por salida y por asignación de ese mismo día. Se mantienen rutas, mezcla de productos y rendimiento; no se presupone espacio libre.</p>
       <p class="muted">Salidas y asignaciones se redondean hacia arriba por día y sucursal. No equivalen a camiones ni personas únicas. La fecha es la del comprobante, no la entrega efectiva. El máximo observado del período es una referencia de volumen, no capacidad comprobada ni garantía de cumplimiento.</p>
       </details>
+      <div class="team-controls">
+        <label>Equipos a retirar por día<input id="removedTeams" type="number" min="0" max="100" step="1" value="0"></label>
+        <p class="muted">Cada equipo = <b>1 camión + 3 personas</b>, fuera del reparto y de las recargas. Seleccioná una sucursal para aplicar la reducción. Usá 0 % de crecimiento para evaluar la venta actual.</p>
+      </div>
     </div>
     <p id="simulationStatus" role="status" aria-live="polite"></p>
     <div id="simulationMetrics" class="metrics"></div>
+    <section id="reductionPanel" class="panel" hidden>
+      <h2>Operación con menos equipos</h2>
+      <p id="reductionStatus" class="muted" role="status"></p>
+      <p class="muted">Hipótesis: cada equipo retirado participaba una vez en reparto y una vez en recargas cuando esa salida tiene registros. Se restan 1 salida y 3 asignaciones por equipo en cada turno registrado; son las mismas 3 personas, no 6 personas distintas. Sin identificación del camión, esta participación debe validarse. Un turno sin registro no se supone igual a cero.</p>
+      <div class="table-scroll"><table id="reductionTable"><thead><tr><th>Fecha / sucursal</th><th>Salidas restantes</th><th>Asignaciones restantes</th><th>Pallets por salida<br>exigidos</th><th>Exigencia por salida<br>vs. actual</th><th>Pallets por asignación<br>exigidos</th><th>Exigencia por asignación<br>vs. actual</th><th>Brecha de salidas<br>al rendimiento actual</th><th>Evaluación</th></tr></thead><tbody id="reductionBody"></tbody></table></div>
+    </section>
     <section class="panel">
       <h2>Necesidad estimada por día y sucursal</h2>
       <p class="muted simulation-guide">Comparación actual → escenario. Los adicionales se destacan debajo de cada estimación. <span class="peak-key">Fondo ámbar: el volumen proyectado supera el máximo observado de esa sucursal.</span></p>

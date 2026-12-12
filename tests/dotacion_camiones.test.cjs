@@ -83,6 +83,20 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('simulationBody').innerHTML,/Sin base suficiente/);
   get('growth').value='0';get('growth').handlers.input();
   assert.match(get('simulationMetrics').innerHTML,/Salidas adicionales<strong>0,0/);
+  get('removedTeams').value='1';get('removedTeams').handlers.input();
+  assert.match(get('reductionStatus').textContent,/Seleccioná la sucursal/);
+  assert.equal(get('reductionBody').innerHTML,'');
+  get('branch').value='1';get('branch').handlers.change();
+  assert.match(get('reductionStatus').textContent,/1 camiones y 3 personas menos/);
+  // 6 salidas - 2 participaciones = 4; 12 asignaciones - 6 = 6.
+  assert.match(get('reductionBody').innerHTML,/<td>4,0<\/td><td>6,0<\/td><td>3,1<\/td><td>\+50,0 %<\/td><td>2,1<\/td><td>\+100,0 %/);
+  assert.match(get('reductionBody').innerHTML,/Sin operación registrada/);
+  get('removedTeams').value='3';get('removedTeams').handlers.input();
+  assert.match(get('reductionBody').innerHTML,/Reducción mayor/);
+  assert.doesNotMatch(get('reductionBody').innerHTML,/Infinity|NaN/);
+  get('removedTeams').value='0';get('removedTeams').handlers.input();
+  assert.equal(get('reductionPanel').hidden,true);
+  get('branch').value='TODAS';get('branch').handlers.change();
   get('growth').value='';get('growth').handlers.input();
   assert.match(get('simulationStatus').textContent,/entre 0 y 200/);
   assert.equal(get('simulationBody').innerHTML,'');

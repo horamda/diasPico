@@ -14,6 +14,9 @@
   const sum = (rs, key) => rs.reduce((n, r) => n + Number(r[key] || 0), 0);
   let simulationReady = false;
   function renderSimulation() {
+    $('reductionBody').innerHTML = '';
+    $('reductionStatus').textContent = '';
+    $('reductionPanel').hidden = true;
     $('simulatorPeriod').textContent = `${period()} · ${name($('branch').value)}`;
     $('simulationBody').innerHTML = ''; $('simulationViewBody').innerHTML = ''; $('simulationMetrics').innerHTML = '';
     const raw = $('growth').value.trim(), growth = Number(raw);
@@ -46,6 +49,7 @@
       return {r,sale,volume,trucks,people,neededTrucks,neededPeople,extraTrucks:neededTrucks===null?null:neededTrucks-trucks,extraPeople:neededPeople===null?null:neededPeople-people,above:volume!==null&&peak!==undefined ? volume>peak+1e-9 : null};
     });
     const covered = projected.filter(r=>r.neededTrucks!==null&&r.neededPeople!==null);
+    renderReduction(projected);
     const allSales = projected.every(r=>r.sale!==null);
     const metrics = [
       ['Venta proyectada',allSales ? sum(projected,'sale') : null,'Pallets; total solo con venta completa'],
@@ -59,6 +63,36 @@
     const change = (before,after,extra) => `<div class="sim-pair"><span>${integer(before)}<small>Actual</small></span><span class="sim-arrow" aria-hidden="true">→</span><strong>${integer(after)}<small>Estimado</small></strong></div><span class="sim-extra ${extra>0?'has-extra':''}">${extra===null?'Sin base suficiente':extra>0?`+${integer(extra)} adicionales`:'Sin aumento'}</span>`;
     $('simulationViewBody').innerHTML = projected.map(p=>`<tr class="${p.above === true ? 'sim-peak' : ''}"><th scope="row"><strong>${esc(p.r.fecha.split('-').reverse().join('/'))}</strong><small>${esc(name(p.r.sucursal_id))}</small></th><td><div class="sim-pair"><span>${palletFmt(p.r.pallets?.venta)}<small>Actual</small></span><span class="sim-arrow" aria-hidden="true">→</span><strong>${palletFmt(p.sale)}<small>Proyectada</small></strong></div></td><td><strong class="sim-volume">${palletFmt(p.volume)}</strong><small>Incluye ${palletFmt(p.r.pallets?.cuenta_orden)} cta. y orden</small></td><td>${change(p.trucks,p.neededTrucks,p.extraTrucks)}</td><td>${change(p.people,p.neededPeople,p.extraPeople)}</td><td><span class="sim-badge ${p.above?'sim-alert':''}">${p.above===null?'Sin referencia':p.above?'Supera el máximo':'Dentro de lo observado'}</span><small>Volumen del período</small></td><td><span class="sim-badge">${p.neededTrucks===null||p.neededPeople===null?'Faltan datos':'Por confirmar'}</span><small>${p.neededTrucks===null||p.neededPeople===null?'No se puede estimar':'Validar capacidad disponible'}</small></td></tr>`).join('');
     $('simulationBody').innerHTML = projected.map(p=>`<tr><td>${esc(p.r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(p.r.sucursal_id))}</td>${[p.r.pallets?.venta,p.sale,p.r.pallets?.cuenta_orden,p.volume,p.trucks,p.neededTrucks,p.extraTrucks,p.people,p.neededPeople,p.extraPeople].map(v=>`<td>${palletFmt(v)}</td>`).join('')}<td>${p.above===null?'Sin referencia':p.above?'Supera máximo observado':'Dentro del volumen observado'}</td><td>${p.neededTrucks===null||p.neededPeople===null?'Sin base suficiente para estimar':'Capacidad pendiente de confirmar'}</td></tr>`).join('');
+  }
+  function renderReduction(projected) {
+    const raw = $('removedTeams').value.trim(), removed = Number(raw);
+    if (raw === '0') return;
+    $('reductionPanel').hidden = false;
+    if (!raw || !Number.isInteger(removed) || removed < 0 || removed > 100) {
+      $('reductionStatus').textContent = 'Ingresá una cantidad entera de equipos entre 0 y 100.';
+      return;
+    }
+    if ($('branch').value === 'TODAS') {
+      $('reductionStatus').textContent = 'Seleccioná la sucursal de la que se retira el equipo. No se aplica la misma reducción a todas las sucursales.';
+      return;
+    }
+    $('reductionStatus').textContent = `${name($('branch').value)} · ${removed} camiones y ${removed*3} personas menos por día. La exigencia incluye venta proyectada y cuenta y orden. No confirma capacidad física ni tiempo disponible.`;
+    const number = v => v === null ? '—' : palletFmt(v);
+    $('reductionBody').innerHTML = projected.map(p=>{
+      const turns = [p.r.s1,p.r.s2].filter(Boolean);
+      const valid = turns.length>0 && turns.every(t=>Number.isFinite(t.camiones)&&Number.isFinite(t.personas)&&t.camiones>=removed&&t.personas>=removed*3);
+      const trucks = valid ? p.trucks-removed*turns.length : null;
+      const people = valid ? p.people-removed*3*turns.length : null;
+      const base = p.r.pallets?.venta != null && p.r.pallets?.cuenta_orden != null ? p.r.pallets.venta+p.r.pallets.cuenta_orden : null;
+      const ratio = denominator => valid && base>0 && p.volume!==null && denominator>0 ? p.volume/denominator : null;
+      const perTruck = ratio(trucks), perPerson = ratio(people);
+      const truckIncrease = perTruck===null ? null : (perTruck/(base/p.trucks)-1)*100;
+      const personIncrease = perPerson===null ? null : (perPerson/(base/p.people)-1)*100;
+      const gap = trucks!==null&&p.neededTrucks!==null ? Math.max(0,p.neededTrucks-trucks) : null;
+      const state = !valid ? (turns.length ? 'Reducción mayor que los recursos registrados' : 'Sin operación registrada') : p.volume>0&&(trucks===0||people===0) ? 'Sin recursos restantes para el volumen proyectado' : perTruck===null||perPerson===null ? 'Sin base suficiente para estimar' : 'Mayor exigencia: validar capacidad y tiempos';
+      const percentage = v => v===null ? '—' : `${v>0?'+':''}${palletFmt(v)} %`;
+      return `<tr><th scope="row">${esc(p.r.fecha.split('-').reverse().join('/'))}<br>${esc(name(p.r.sucursal_id))}</th><td>${number(trucks)}</td><td>${number(people)}</td><td>${number(perTruck)}</td><td>${percentage(truckIncrease)}</td><td>${number(perPerson)}</td><td>${percentage(personIncrease)}</td><td>${number(gap)}</td><td>${state}${turns.length===1?' · Solo un turno registrado':''}</td></tr>`;
+    }).join('');
   }
   function selectTab(simulator) {
     $('reportPanel').hidden = simulator; $('simulatorPanel').hidden = !simulator;
@@ -78,6 +112,7 @@
     });
   }
   $('growth').addEventListener('input',renderSimulation);
+  $('removedTeams').addEventListener('input',renderSimulation);
   function productivity(rs) {
     const matched = rs.filter(r => r.pallets?.venta != null && (r.s1 || r.s2));
     const sales = matched.reduce((n,r)=>n+r.pallets.venta,0);
