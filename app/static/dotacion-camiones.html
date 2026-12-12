@@ -14,19 +14,19 @@
 <body>
 <main>
   <header><div><p class="eyebrow">OPERACIÓN LOGÍSTICA / REPORTE</p><h1>Dotación y camiones</h1><p>Reparto y recargas, día por día y por sucursal.</p></div><nav><a href="/portal">← Menú principal</a> · <a href="/dias-pico">Días Pico ↗</a></nav></header>
-  <form id="filters" class="panel filters">
-    <label>Año<select id="year" required></select></label>
-    <label>Período<select id="month"><option value="ALL">Año completo</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></label>
-    <label>Sucursal<select id="branch"><option value="TODAS">Todas las sucursales</option><option value="1">Casa Central</option><option value="2">Dolores</option></select></label>
-    <button id="load" type="submit">Consultar</button>
-    <button id="export" type="button" class="secondary" disabled>Descargar Excel</button>
-  </form>
-  <p id="coverage" class="muted"></p>
-  <p id="status" role="status" aria-live="polite">Cargando períodos disponibles…</p>
   <div class="report-tabs" role="tablist" aria-label="Vistas de dotación y camiones">
     <button id="reportTab" type="button" role="tab" aria-selected="true" aria-controls="reportPanel">Operación real</button>
     <button id="simulatorTab" type="button" role="tab" aria-selected="false" aria-controls="simulatorPanel" tabindex="-1">Simulador de crecimiento</button>
   </div>
+  <form id="filters" class="panel filters">
+    <label>Año<select id="year" required></select></label>
+    <label>Período<select id="month"><option value="ALL">Año completo</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></label>
+    <label>Sucursal<select id="branch"><option value="TODAS">Todas las sucursales</option><option value="1">Casa Central</option><option value="2">Dolores</option></select></label>
+    <div class="filter-actions"><button id="load" type="submit">Consultar</button>
+    <button id="export" type="button" class="secondary" disabled>Descargar Excel</button></div>
+  </form>
+  <p id="coverage" class="muted"></p>
+  <p id="status" role="status" aria-live="polite">Cargando períodos disponibles…</p>
   <div id="reportPanel" role="tabpanel" aria-labelledby="reportTab">
   <section id="results" hidden>
     <div id="metrics" class="metrics"></div>
@@ -57,17 +57,21 @@
   <p class="muted">Pallets equivalentes = bultos / bultos por pallet del maestro actual. Cuenta y orden: RMCYO o detalle “cuenta…orden”, incluidos sus remitos; venta: resto de la mercadería, excluyendo otros remitos y comodatos. No son pallets físicos verificados ni volumen neto de rechazos.</p>
   </div>
   <section id="simulatorPanel" role="tabpanel" aria-labelledby="simulatorTab" hidden>
-    <div class="panel">
-      <div class="section-heading"><h2>¿Qué pasa si aumenta la venta?</h2><span id="simulatorPeriod"></span></div>
-      <label class="growth-label">Aumento de venta en pallets (%)<input id="growth" type="number" min="0" max="200" step="0.1" value="10" aria-describedby="simulationMethod"></label>
+    <div class="panel scenario-controls">
+      <div class="scenario-heading"><div class="section-heading"><h2>¿Qué pasa si aumenta la venta?</h2><span id="simulatorPeriod"></span></div>
+      <label class="growth-label">Aumento de venta en pallets (%)<input id="growth" type="number" min="0" max="200" step="0.1" value="10" aria-describedby="simulationMethod"></label></div>
+      <details class="simulation-help"><summary>Ver supuestos y forma de calcular</summary>
       <p id="simulationMethod" class="muted">Proyectamos la venta de cada día con el aumento elegido y mantenemos cuenta y orden constante. Para estimar recursos usamos el volumen total (venta + cuenta y orden) por salida y por asignación de ese mismo día. Se mantienen rutas, mezcla de productos y rendimiento; no se presupone espacio libre.</p>
       <p class="muted">Salidas y asignaciones se redondean hacia arriba por día y sucursal. No equivalen a camiones ni personas únicas. La fecha es la del comprobante, no la entrega efectiva. El máximo observado del período es una referencia de volumen, no capacidad comprobada ni garantía de cumplimiento.</p>
+      </details>
     </div>
     <p id="simulationStatus" role="status" aria-live="polite"></p>
     <div id="simulationMetrics" class="metrics"></div>
     <section class="panel">
       <h2>Necesidad estimada por día y sucursal</h2>
-      <div class="table-scroll"><table id="simulationTable"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Venta actual</th><th>Venta proyectada</th><th>Cta. y orden</th><th>Volumen proyectado</th><th>Salidas actuales</th><th>Salidas estimadas</th><th>Salidas adicionales</th><th>Asignaciones actuales</th><th>Asignaciones estimadas</th><th>Asignaciones adicionales</th><th>Referencia histórica</th><th>¿Podemos entregar?</th></tr></thead><tbody id="simulationBody"></tbody></table></div>
+      <p class="muted simulation-guide">Comparación actual → escenario. Los adicionales se destacan debajo de cada estimación.</p>
+      <div class="simulation-scroll" tabindex="0" role="region" aria-label="Detalle del escenario por fecha y sucursal"><table id="simulationView"><thead><tr><th scope="col">Fecha / sucursal</th><th scope="col">Venta en pallets</th><th scope="col">Volumen total<br><small>Pallets proyectados</small></th><th scope="col">Salidas</th><th scope="col">Dotación<br><small>Asignaciones por salida</small></th><th scope="col">Referencia histórica</th><th scope="col">Entrega</th></tr></thead><tbody id="simulationViewBody"></tbody></table></div>
+      <div hidden aria-hidden="true"><table id="simulationTable"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Venta actual</th><th>Venta proyectada</th><th>Cta. y orden</th><th>Volumen proyectado</th><th>Salidas actuales</th><th>Salidas estimadas</th><th>Salidas adicionales</th><th>Asignaciones actuales</th><th>Asignaciones estimadas</th><th>Asignaciones adicionales</th><th>Referencia histórica</th><th>¿Podemos entregar?</th></tr></thead><tbody id="simulationBody"></tbody></table></div>
     </section>
     <aside class="panel notes"><h2>Qué falta para confirmar la entrega</h2><p>Validar capacidad útil y disponibilidad de vehículos, choferes y ayudantes, tiempos de ruta y recarga, preparación de pedidos y cumplimiento de entregas. Los módulos de flota y capacidad aún no están conectados a este escenario. La estimación no confirma recursos disponibles.</p></aside>
   </section>

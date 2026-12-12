@@ -15,7 +15,7 @@
   let simulationReady = false;
   function renderSimulation() {
     $('simulatorPeriod').textContent = `${period()} · ${name($('branch').value)}`;
-    $('simulationBody').innerHTML = ''; $('simulationMetrics').innerHTML = '';
+    $('simulationBody').innerHTML = ''; $('simulationViewBody').innerHTML = ''; $('simulationMetrics').innerHTML = '';
     const raw = $('growth').value.trim(), growth = Number(raw);
     if (!raw || !Number.isFinite(growth) || growth < 0 || growth > 200) {
       $('simulationStatus').textContent = 'Ingresá un aumento entre 0 y 200 %.';
@@ -55,6 +55,9 @@
     ];
     $('simulationMetrics').innerHTML = metrics.map(([label,value,note])=>`<article class="metric">${label}<strong>${palletFmt(value)}</strong><small>${note}</small></article>`).join('');
     $('simulationStatus').textContent = `Escenario +${fmt(growth)} % · ${covered.length} de ${visible.length} días/sucursal con base suficiente. Capacidad pendiente de confirmar. Los días sin base no se consideran cero.`;
+    const integer = v => v === null ? '—' : fmt(v);
+    const change = (before,after,extra) => `<div class="sim-pair"><span>${integer(before)}<small>Actual</small></span><span class="sim-arrow" aria-hidden="true">→</span><strong>${integer(after)}<small>Estimado</small></strong></div><span class="sim-extra ${extra>0?'has-extra':''}">${extra===null?'Sin base suficiente':extra>0?`+${integer(extra)} adicionales`:'Sin aumento'}</span>`;
+    $('simulationViewBody').innerHTML = projected.map(p=>`<tr><th scope="row"><strong>${esc(p.r.fecha.split('-').reverse().join('/'))}</strong><small>${esc(name(p.r.sucursal_id))}</small></th><td><div class="sim-pair"><span>${palletFmt(p.r.pallets?.venta)}<small>Actual</small></span><span class="sim-arrow" aria-hidden="true">→</span><strong>${palletFmt(p.sale)}<small>Proyectada</small></strong></div></td><td><strong class="sim-volume">${palletFmt(p.volume)}</strong><small>Incluye ${palletFmt(p.r.pallets?.cuenta_orden)} cta. y orden</small></td><td>${change(p.trucks,p.neededTrucks,p.extraTrucks)}</td><td>${change(p.people,p.neededPeople,p.extraPeople)}</td><td><span class="sim-badge ${p.above?'sim-alert':''}">${p.above===null?'Sin referencia':p.above?'Supera el máximo':'Dentro de lo observado'}</span><small>Volumen del período</small></td><td><span class="sim-badge">${p.neededTrucks===null||p.neededPeople===null?'Faltan datos':'Por confirmar'}</span><small>${p.neededTrucks===null||p.neededPeople===null?'No se puede estimar':'Validar capacidad disponible'}</small></td></tr>`).join('');
     $('simulationBody').innerHTML = projected.map(p=>`<tr><td>${esc(p.r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(p.r.sucursal_id))}</td>${[p.r.pallets?.venta,p.sale,p.r.pallets?.cuenta_orden,p.volume,p.trucks,p.neededTrucks,p.extraTrucks,p.people,p.neededPeople,p.extraPeople].map(v=>`<td>${palletFmt(v)}</td>`).join('')}<td>${p.above===null?'Sin referencia':p.above?'Supera máximo observado':'Dentro del volumen observado'}</td><td>${p.neededTrucks===null||p.neededPeople===null?'Sin base suficiente para estimar':'Capacidad pendiente de confirmar'}</td></tr>`).join('');
   }
   function selectTab(simulator) {
