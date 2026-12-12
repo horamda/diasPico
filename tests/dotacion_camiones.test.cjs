@@ -72,11 +72,15 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
     {fecha:'2025-01-01',sucursal_id:'2',venta:20,cuenta_orden:5,faltantes_venta:0,faltantes_cuenta_orden:0}
   ]}); await tick();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>33,5/); // No duplica por salida
+  assert.match(get('productivityMetrics').innerHTML,/salida<strong>1,8/); // 10.5 / 6: excluye ventas sin operación
+  assert.match(get('productivityMetrics').innerHTML,/asignación<strong>0,9/); // 10.5 / 12
+  assert.match(get('productivityMetrics').innerHTML,/1 de 3 días/);
   assert.match(get('detail').innerHTML,/02\/01\/2025/); // Dia sin dotacion
   assert.match(get('detail').innerHTML,/<td class="venta-cell">13,5<\/td><td class="cyo-cell">3,0<\/td>/); // Acumulado CC separado de Dolores
   assert.match(get('totals').innerHTML,/<td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td><td class="total-cell">41,5<\/td><td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td>/);
   get('branch').value='2'; get('branch').handlers.change();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>20/);
+  assert.match(get('productivityMetrics').innerHTML,/salida<strong>—/);
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
   assert.match(get('totals').innerHTML,/<td class="venta-cell">20,0<\/td><td class="cyo-cell">5,0<\/td>/);
   get('month').value='02'; get('month').handlers.change();

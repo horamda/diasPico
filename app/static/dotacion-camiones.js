@@ -4,7 +4,7 @@
   const names = {'1': 'Casa Central', '2': 'Dolores'};
   const fmt = n => new Intl.NumberFormat('es-AR', {maximumFractionDigits: 1}).format(n);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const name = id => names[id] || `Sucursal ${id}`;
+  const name = id => (id === 'TODAS' ? 'Todas las sucursales' : names[id]) || `Sucursal ${id}`;
   let rows = [], palletRows = [], visible = [], requestId = 0;
   let previousRows = [], previousPallets = [], comparisonState = 'loading';
   const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1}).format(value);
@@ -12,6 +12,12 @@
   let periods = [], periodWarning = '';
   const period = () => `${$('year').value}${$('month').value === 'ALL' ? ' · Año completo' : '-' + $('month').value}`;
   const sum = (rs, key) => rs.reduce((n, r) => n + Number(r[key] || 0), 0);
+  function productivity(rs) {
+    const matched = rs.filter(r => r.pallets?.venta != null && (r.s1 || r.s2));
+    const sales = matched.reduce((n,r)=>n+r.pallets.venta,0);
+    const denominator = key => matched.reduce((n,r)=>n+(r.s1?.[key]||0)+(r.s2?.[key]||0),0);
+    return {count:matched.length, values:['camiones','personas'].map(key=>denominator(key)>0 ? sales/denominator(key) : null)};
+  }
   function drawChart(id, labels, series, title, seriesNames = ['Reparto','Recargas']) {
     const width = Math.max(640, labels.length * 30 + 65), height = 280;
     const left = 45, top = 20, plotHeight = 205, step = (width - left - 15) / labels.length;
@@ -79,6 +85,8 @@
     $('status').className = '';
     $('status').textContent = visible.length ? `${visible.length} registros de día/sucursal · ${period()} · Datos sincronizados disponibles` : `No hay registros para ${period()} y esta sucursal. Esto no significa que no haya habido operación.`;
     if (!visible.length) return;
+    const cross = productivity(visible);
+    $('productivityMetrics').innerHTML = ['Pallets venta / salida','Pallets venta / asignación'].map((label,i)=>`<article class="metric">${label}<strong>${palletFmt(cross.values[i])}</strong><small>${cross.count} de ${visible.length} días/sucursal con venta y operación</small></article>`).join('');
     const pv = palletSum(pallets,'venta'), pc = palletSum(pallets,'cuenta_orden');
     $('palletMetrics').innerHTML = [['Pallets venta',pv],['Pallets cta. y orden',pc],['Pallets totales',pv===null||pc===null ? null : pv+pc]].map(([label,value])=>`<article class="metric">${label}<strong>${palletFmt(value)}</strong><small>Acumulado documentado del período</small></article>`).join('');
     const missing = sum(pallets,'faltantes_venta')+sum(pallets,'faltantes_cuenta_orden');
@@ -105,7 +113,7 @@
     const ids = [...new Set(filtered.map(r=>String(r.sucursal_id)))].sort();
     drawChart('branchChart', ids.map(name), [first,second].map(rs=>ids.map(id=>{const group=rs.filter(r=>String(r.sucursal_id)===id);return group.length ? sum(group,'camiones') : null;})), 'Salidas acumuladas por sucursal');
     renderTotals();
-    $('detail').innerHTML = visible.map(r => `<tr><td>${esc(r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(r.sucursal_id))}</td>${[1,2].map(t => ['camiones','choferes','ayudantes','personas'].map(k=>`<td class="${t===1?'reparto-cell':'recarga-cell'}">${r[`s${t}`] ? fmt(r[`s${t}`][k]) : '—'}</td>`).join('')).join('')}<td class="total-cell"><b>${r.s1||r.s2 ? fmt((r.s1?.camiones || 0)+(r.s2?.camiones || 0)) : '—'}</b></td>${palletCells(r).map((value,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(value)}</td>`).join('')}</tr>`).join('');
+    $('detail').innerHTML = visible.map(r => `<tr><td>${esc(r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(r.sucursal_id))}</td>${[1,2].map(t => ['camiones','choferes','ayudantes','personas'].map(k=>`<td class="${t===1?'reparto-cell':'recarga-cell'}">${r[`s${t}`] ? fmt(r[`s${t}`][k]) : '—'}</td>`).join('')).join('')}<td class="total-cell"><b>${r.s1||r.s2 ? fmt((r.s1?.camiones || 0)+(r.s2?.camiones || 0)) : '—'}</b></td>${palletCells(r).map((value,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(value)}</td>`).join('')}${productivity([r]).values.map(v=>`<td class="venta-cell">${palletFmt(v)}</td>`).join('')}</tr>`).join('');
   }
   function renderTotals() {
     const turnTotals = [1,2].map(t => {
@@ -117,7 +125,7 @@
     const venta = palletSum(pallets,'venta'), cyo = palletSum(pallets,'cuenta_orden');
     // Acumulados finales del período, nunca la suma de acumulados diarios.
     const values = [venta,cyo,venta===null||cyo===null ? null : venta+cyo,venta,cyo];
-    $('totals').innerHTML = `<tr><th colspan="2" scope="row">TOTAL DEL PERÍODO</th>${turnTotals}<td class="total-cell">${records.length ? fmt(sum(records,'camiones')) : '—'}</td>${values.map((v,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(v)}</td>`).join('')}</tr>`;
+    $('totals').innerHTML = `<tr><th colspan="2" scope="row">TOTAL DEL PERÍODO</th>${turnTotals}<td class="total-cell">${records.length ? fmt(sum(records,'camiones')) : '—'}</td>${values.map((v,i)=>`<td class="${i===0||i===3?'venta-cell':i===1||i===4?'cyo-cell':'total-cell'}">${palletFmt(v)}</td>`).join('')}${productivity(visible).values.map(v=>`<td class="venta-cell">${palletFmt(v)}</td>`).join('')}</tr>`;
   }
   function palletCells(r) {
     const v=r.pallets?.venta ?? null, c=r.pallets?.cuenta_orden ?? null;
@@ -214,11 +222,14 @@
   }
   $('month').addEventListener('change', () => {if ($('month').value) load();});
   $('year').addEventListener('change', () => {updateCoverage(); load();});
-  $('export').addEventListener('click', () => {
-    const csv = [['Fecha','Sucursal','Camiones reparto','Choferes reparto','Ayudantes reparto','Dotación reparto','Camiones recargas','Choferes recargas','Ayudantes recargas','Dotación recargas','Salidas totales','Pallets venta día','Pallets cta. y orden día','Pallets total día','Pallets venta acumulados','Pallets cta. y orden acumulados'], ...visible.map(r=>[r.fecha,name(r.sucursal_id),...[1,2].flatMap(t=>['camiones','choferes','ayudantes','personas'].map(k=>r[`s${t}`]?.[k] ?? '')), r.s1||r.s2 ? (r.s1?.camiones||0)+(r.s2?.camiones||0) : '', ...palletCells(r).map(v=>v===null ? '' : v.toFixed(1).replace('.', ','))])];
-    const body = csv.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}));
-    const a = document.createElement('a'); a.href=url; a.download=`dotacion-camiones-${$('year').value}-${$('month').value}-${$('branch').value}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('export').addEventListener('click', async () => {
+    $('export').disabled = true;
+    try {
+      await window.exportDotacionExcel({period:period(), branch:name($('branch').value), filename:`dotacion-camiones-${$('year').value}-${$('month').value}-${$('branch').value}.xlsx`});
+    } catch (error) {
+      $('status').className = 'error';
+      $('status').textContent = 'No se pudo generar el Excel. Reintentá. ' + error.message;
+    } finally { $('export').disabled = !visible.length; }
   });
   async function init() {
     $('load').disabled = true;
