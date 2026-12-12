@@ -103,7 +103,7 @@
     }
     const reductionTable = document.getElementById('reductionTable');
     if (reductionTable?.rows && !document.getElementById('reductionPanel').hidden) {
-      const reduction = sheet('Menos equipos',9);
+      const reduction = sheet('Ajuste de equipos',9);
       reduction.mergeCells('A3:I3');reduction.getCell('A3').value=document.getElementById('reductionStatus').textContent;
       reduction.getCell('A3').alignment={wrapText:true};reduction.getRow(3).height=48;
       let line=table(reduction,reductionTable,4)+2;

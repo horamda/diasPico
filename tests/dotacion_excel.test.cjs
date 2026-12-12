@@ -31,6 +31,6 @@ vm.runInNewContext(fs.readFileSync(require.resolve('../app/static/dotacion-excel
   reductionEnabled=true;
   await window.exportDotacionExcel({period:'2026-12',branch:'Dolores',filename:'test.xlsx'});
   const reduced=new ExcelJS.Workbook();await reduced.xlsx.load(await output.arrayBuffer());
-  assert.equal(reduced.getWorksheet('Menos equipos').getCell('B5').value,0.5);
+  assert.equal(reduced.getWorksheet('Ajuste de equipos').getCell('B5').value,0.5);
   console.log('OK: Excel válido, valores numéricos, filtros, colores y totales.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

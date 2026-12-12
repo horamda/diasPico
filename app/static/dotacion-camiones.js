@@ -65,31 +65,31 @@
     $('simulationBody').innerHTML = projected.map(p=>`<tr><td>${esc(p.r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(p.r.sucursal_id))}</td>${[p.r.pallets?.venta,p.sale,p.r.pallets?.cuenta_orden,p.volume,p.trucks,p.neededTrucks,p.extraTrucks,p.people,p.neededPeople,p.extraPeople].map(v=>`<td>${palletFmt(v)}</td>`).join('')}<td>${p.above===null?'Sin referencia':p.above?'Supera máximo observado':'Dentro del volumen observado'}</td><td>${p.neededTrucks===null||p.neededPeople===null?'Sin base suficiente para estimar':'Capacidad pendiente de confirmar'}</td></tr>`).join('');
   }
   function renderReduction(projected) {
-    const raw = $('removedTeams').value.trim(), removed = Number(raw);
-    if (raw === '0') return;
+    const raw = $('removedTeams').value.trim(), adjustment = Number(raw), removed = -adjustment;
+    if (raw && adjustment === 0) return;
     $('reductionPanel').hidden = false;
-    if (!raw || !Number.isInteger(removed) || removed < 0 || removed > 100) {
-      $('reductionStatus').textContent = 'Ingresá una cantidad entera de equipos entre 0 y 100.';
+    if (!raw || !Number.isInteger(adjustment) || adjustment < -100 || adjustment > 100) {
+      $('reductionStatus').textContent = 'Ingresá un ajuste entero entre −100 y +100 equipos. Negativo quita; positivo agrega.';
       return;
     }
     if ($('branch').value === 'TODAS') {
-      $('reductionStatus').textContent = 'Seleccioná la sucursal de la que se retira el equipo. No se aplica la misma reducción a todas las sucursales.';
+      $('reductionStatus').textContent = 'Seleccioná la sucursal en la que se ajustan los equipos. No se aplica el mismo ajuste a todas las sucursales.';
       return;
     }
-    $('reductionStatus').textContent = `${name($('branch').value)} · ${removed} camiones y ${removed*3} personas menos por día. La exigencia incluye venta proyectada y cuenta y orden. No confirma capacidad física ni tiempo disponible.`;
+    $('reductionStatus').textContent = `${name($('branch').value)} · ${Math.abs(adjustment)} camiones y ${Math.abs(adjustment)*3} personas ${adjustment>0?'más':'menos'} por día · Venta +${fmt(Number($('growth').value))} %. La exigencia incluye cuenta y orden. No confirma capacidad física ni tiempo disponible.`;
     const number = v => v === null ? '—' : palletFmt(v);
     $('reductionBody').innerHTML = projected.map(p=>{
       const turns = [p.r.s1,p.r.s2].filter(Boolean);
-      const valid = turns.length>0 && turns.every(t=>Number.isFinite(t.camiones)&&Number.isFinite(t.personas)&&t.camiones>=removed&&t.personas>=removed*3);
+      const valid = turns.length>0 && turns.every(t=>Number.isFinite(t.camiones)&&Number.isFinite(t.personas)&&t.camiones>=Math.max(0,removed)&&t.personas>=Math.max(0,removed*3));
       const trucks = valid ? p.trucks-removed*turns.length : null;
       const people = valid ? p.people-removed*3*turns.length : null;
       const base = p.r.pallets?.venta != null && p.r.pallets?.cuenta_orden != null ? p.r.pallets.venta+p.r.pallets.cuenta_orden : null;
       const ratio = denominator => valid && base>0 && p.volume!==null && denominator>0 ? p.volume/denominator : null;
       const perTruck = ratio(trucks), perPerson = ratio(people);
-      const truckIncrease = perTruck===null ? null : (perTruck/(base/p.trucks)-1)*100;
-      const personIncrease = perPerson===null ? null : (perPerson/(base/p.people)-1)*100;
+      const truckIncrease = perTruck===null||p.trucks<=0 ? null : (perTruck/(base/p.trucks)-1)*100;
+      const personIncrease = perPerson===null||p.people<=0 ? null : (perPerson/(base/p.people)-1)*100;
       const gap = trucks!==null&&p.neededTrucks!==null ? Math.max(0,p.neededTrucks-trucks) : null;
-      const state = !valid ? (turns.length ? 'Reducción mayor que los recursos registrados' : 'Sin operación registrada') : p.volume>0&&(trucks===0||people===0) ? 'Sin recursos restantes para el volumen proyectado' : perTruck===null||perPerson===null ? 'Sin base suficiente para estimar' : 'Mayor exigencia: validar capacidad y tiempos';
+      const state = !valid ? (turns.length ? 'Ajuste incompatible con los recursos registrados' : 'Sin operación registrada') : p.volume>0&&(trucks===0||people===0) ? 'Sin recursos restantes para el volumen proyectado' : perTruck===null||perPerson===null||p.trucks<=0||p.people<=0 ? 'Sin base suficiente para estimar' : 'Exigencia estimada: validar capacidad y tiempos';
       const percentage = v => v===null ? '—' : `${v>0?'+':''}${palletFmt(v)} %`;
       return `<tr><th scope="row">${esc(p.r.fecha.split('-').reverse().join('/'))}<br>${esc(name(p.r.sucursal_id))}</th><td>${number(trucks)}</td><td>${number(people)}</td><td>${number(perTruck)}</td><td>${percentage(truckIncrease)}</td><td>${number(perPerson)}</td><td>${percentage(personIncrease)}</td><td>${number(gap)}</td><td>${state}${turns.length===1?' · Solo un turno registrado':''}</td></tr>`;
     }).join('');
