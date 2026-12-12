@@ -12,6 +12,69 @@
   let periods = [], periodWarning = '';
   const period = () => `${$('year').value}${$('month').value === 'ALL' ? ' · Año completo' : '-' + $('month').value}`;
   const sum = (rs, key) => rs.reduce((n, r) => n + Number(r[key] || 0), 0);
+  let simulationReady = false;
+  function renderSimulation() {
+    $('simulatorPeriod').textContent = `${period()} · ${name($('branch').value)}`;
+    $('simulationBody').innerHTML = ''; $('simulationMetrics').innerHTML = '';
+    const raw = $('growth').value.trim(), growth = Number(raw);
+    if (!raw || !Number.isFinite(growth) || growth < 0 || growth > 200) {
+      $('simulationStatus').textContent = 'Ingresá un aumento entre 0 y 200 %.';
+      return;
+    }
+    if (!simulationReady || !visible.length) {
+      $('simulationStatus').textContent = simulationReady ? 'No hay registros para simular con estos filtros.' : 'Consultá un período con datos para simular.';
+      return;
+    }
+    const valid = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    const total = r => valid(r.pallets?.venta) && valid(r.pallets?.cuenta_orden) ? r.pallets.venta+r.pallets.cuenta_orden : null;
+    const historical = new Map();
+    for (const r of visible) {
+      const v = total(r);
+      if (v !== null && (r.s1 || r.s2)) historical.set(r.sucursal_id,Math.max(historical.get(r.sucursal_id)||0,v));
+    }
+    const projected = visible.map(r => {
+      const base = total(r), sale = valid(r.pallets?.venta) ? r.pallets.venta*(1+growth/100) : null;
+      const volume = sale !== null && base !== null ? sale+r.pallets.cuenta_orden : null;
+      const resource = key => {
+        const records = [r.s1,r.s2].filter(Boolean);
+        return records.length && records.every(s=>valid(s[key])) ? sum(records,key) : null;
+      };
+      const trucks = resource('camiones'), people = resource('personas');
+      const estimate = actual => base > 0 && actual > 0 && volume !== null ? Math.ceil(actual*volume/base-1e-9) : null;
+      const neededTrucks = estimate(trucks), neededPeople = estimate(people);
+      const peak = historical.get(r.sucursal_id);
+      return {r,sale,volume,trucks,people,neededTrucks,neededPeople,extraTrucks:neededTrucks===null?null:neededTrucks-trucks,extraPeople:neededPeople===null?null:neededPeople-people,above:volume!==null&&peak!==undefined ? volume>peak+1e-9 : null};
+    });
+    const covered = projected.filter(r=>r.neededTrucks!==null&&r.neededPeople!==null);
+    const allSales = projected.every(r=>r.sale!==null);
+    const metrics = [
+      ['Venta proyectada',allSales ? sum(projected,'sale') : null,'Pallets; total solo con venta completa'],
+      ['Salidas adicionales',covered.length ? sum(covered,'extraTrucks') : null,`Sobre ${covered.length} de ${visible.length} días/sucursal estimables`],
+      ['Asignaciones adicionales',covered.length ? sum(covered,'extraPeople') : null,'No representa nuevas personas únicas'],
+      ['Sobre máximo observado',projected.filter(r=>r.above===true).length,'Días/sucursal; referencia del período seleccionado']
+    ];
+    $('simulationMetrics').innerHTML = metrics.map(([label,value,note])=>`<article class="metric">${label}<strong>${palletFmt(value)}</strong><small>${note}</small></article>`).join('');
+    $('simulationStatus').textContent = `Escenario +${fmt(growth)} % · ${covered.length} de ${visible.length} días/sucursal con base suficiente. Capacidad pendiente de confirmar. Los días sin base no se consideran cero.`;
+    $('simulationBody').innerHTML = projected.map(p=>`<tr><td>${esc(p.r.fecha.split('-').reverse().join('/'))}</td><td>${esc(name(p.r.sucursal_id))}</td>${[p.r.pallets?.venta,p.sale,p.r.pallets?.cuenta_orden,p.volume,p.trucks,p.neededTrucks,p.extraTrucks,p.people,p.neededPeople,p.extraPeople].map(v=>`<td>${palletFmt(v)}</td>`).join('')}<td>${p.above===null?'Sin referencia':p.above?'Supera máximo observado':'Dentro del volumen observado'}</td><td>${p.neededTrucks===null||p.neededPeople===null?'Sin base suficiente para estimar':'Capacidad pendiente de confirmar'}</td></tr>`).join('');
+  }
+  function selectTab(simulator) {
+    $('reportPanel').hidden = simulator; $('simulatorPanel').hidden = !simulator;
+    for (const [id,selected] of [['reportTab',!simulator],['simulatorTab',simulator]]) {
+      $(id).setAttribute('aria-selected',String(selected)); $(id).tabIndex = selected ? 0 : -1;
+    }
+    if (simulator) renderSimulation();
+  }
+  for (const [id,simulator] of [['reportTab',false],['simulatorTab',true]]) {
+    $(id).addEventListener('click',()=>selectTab(simulator));
+    $(id).addEventListener('keydown',event=>{
+      if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+        event.preventDefault();
+        const next = event.key==='Home' ? false : event.key==='End' ? true : !simulator;
+        selectTab(next); $(next?'simulatorTab':'reportTab').focus();
+      }
+    });
+  }
+  $('growth').addEventListener('input',renderSimulation);
   function productivity(rs) {
     const matched = rs.filter(r => r.pallets?.venta != null && (r.s1 || r.s2));
     const sales = matched.reduce((n,r)=>n+r.pallets.venta,0);
@@ -69,6 +132,8 @@
       groups.get(key).pallets = r;
     }
     visible = [...groups.values()].sort((a,b) => a.fecha.localeCompare(b.fecha) || a.sucursal_id.localeCompare(b.sucursal_id));
+    simulationReady = true;
+    renderSimulation();
     const accumulated = new Map();
     for (const row of visible) {
       if (!accumulated.has(row.sucursal_id)) accumulated.set(row.sucursal_id, {venta:0,cuenta_orden:0,seen:false});
@@ -191,6 +256,8 @@
   }
   async function load() {
     const token = ++requestId;
+    simulationReady = false;
+    renderSimulation();
     comparisonState='loading'; previousRows=[]; previousPallets=[];
     $('comparison').hidden=true;
     $('results').hidden = true; $('export').disabled = true; $('load').disabled = true;

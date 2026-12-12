@@ -10,7 +10,7 @@ const comparison = {rows:[row([cell('Sucursal','','TH'),cell('Variación','','TH
 const document = {
   querySelectorAll(){return [];},
   querySelector(q){if(q==='#detail') return {closest:()=>detail};if(q==='#comparisonBody')return {closest:()=>comparison};return {textContent:'Sin registros: —'};},
-  getElementById(){return {textContent:'Totales registrados'};},
+  getElementById(id){return id==='simulationTable' ? detail : {textContent:'Escenario +10 % · Capacidad pendiente de confirmar'};},
   createElement(){return {click(){}};}
 };
 const window={ExcelJS};
@@ -18,7 +18,9 @@ vm.runInNewContext(fs.readFileSync(require.resolve('../app/static/dotacion-excel
 (async()=>{
   await window.exportDotacionExcel({period:'2026-12',branch:'Dolores',filename:'test.xlsx'});
   const book=new ExcelJS.Workbook();await book.xlsx.load(await output.arrayBuffer());
-  assert.deepEqual(book.worksheets.map(s=>s.name),['Resumen','Detalle diario','Comparativo','Gráficos']);
+  assert.deepEqual(book.worksheets.map(s=>s.name),['Resumen','Detalle diario','Comparativo','Simulador','Gráficos']);
+  assert.match(book.getWorksheet('Simulador').getCell('A3').value,/Escenario \+10 %/);
+  assert.equal(book.getWorksheet('Simulador').getCell('B5').value,1234.5);
   const sheet=book.getWorksheet('Detalle diario');
   assert.equal(sheet.getCell('B5').value,1234.5);
   assert.equal(sheet.getCell('B5').numFmt,'#,##0.0');

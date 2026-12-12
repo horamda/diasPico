@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const elements = new Map();
 function get(id) {
-  if (!elements.has(id)) elements.set(id, {value:id === 'branch' ? 'TODAS' : '', handlers:{}, addEventListener(event, fn){this.handlers[event]=fn;}});
+  if (!elements.has(id)) elements.set(id, {value:id === 'branch' ? 'TODAS' : id === 'growth' ? '10' : '', handlers:{}, setAttribute(k,v){this[k]=v;}, focus(){}, addEventListener(event, fn){this.handlers[event]=fn;}});
   return elements.get(id);
 }
 const requests = [];
@@ -75,15 +75,31 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('productivityMetrics').innerHTML,/salida<strong>1,8/); // 10.5 / 6: excluye ventas sin operación
   assert.match(get('productivityMetrics').innerHTML,/asignación<strong>0,9/); // 10.5 / 12
   assert.match(get('productivityMetrics').innerHTML,/1 de 3 días/);
+  get('simulatorTab').handlers.click();
+  assert.equal(get('reportPanel').hidden,true);
+  assert.equal(get('simulatorTab')['aria-selected'],'true');
+  assert.match(get('simulationStatus').textContent,/1 de 3 días/);
+  assert.match(get('simulationBody').innerHTML,/<td>11,6<\/td><td>2,0<\/td><td>13,6<\/td><td>6,0<\/td><td>7,0<\/td><td>1,0<\/td><td>12,0<\/td><td>14,0<\/td><td>2,0<\/td>/);
+  assert.match(get('simulationBody').innerHTML,/Sin base suficiente/);
+  get('growth').value='0';get('growth').handlers.input();
+  assert.match(get('simulationMetrics').innerHTML,/Salidas adicionales<strong>0,0/);
+  get('growth').value='';get('growth').handlers.input();
+  assert.match(get('simulationStatus').textContent,/entre 0 y 200/);
+  assert.equal(get('simulationBody').innerHTML,'');
+  get('growth').value='10';get('growth').handlers.input();
+  get('reportTab').handlers.click();
+  assert.equal(get('simulatorPanel').hidden,true);
   assert.match(get('detail').innerHTML,/02\/01\/2025/); // Dia sin dotacion
   assert.match(get('detail').innerHTML,/<td class="venta-cell">13,5<\/td><td class="cyo-cell">3,0<\/td>/); // Acumulado CC separado de Dolores
   assert.match(get('totals').innerHTML,/<td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td><td class="total-cell">41,5<\/td><td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td>/);
   get('branch').value='2'; get('branch').handlers.change();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>20/);
   assert.match(get('productivityMetrics').innerHTML,/salida<strong>—/);
+  assert.match(get('simulationStatus').textContent,/0 de 1 días/);
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
   assert.match(get('totals').innerHTML,/<td class="venta-cell">20,0<\/td><td class="cyo-cell">5,0<\/td>/);
   get('month').value='02'; get('month').handlers.change();
+  assert.equal(get('simulationBody').innerHTML,'');
   respond(19,{filas:[],pallets:[{fecha:'2025-02-01',sucursal_id:'2',venta:null,cuenta_orden:2,faltantes_venta:1,faltantes_cuenta_orden:0}]}); await tick();
   assert.match(get('palletStatus').textContent,/1 líneas/);
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>—/);
@@ -104,4 +120,10 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('comparisonStatus').textContent,/No se pudo consultar/);
   assert.equal(get('results').hidden,false);
   console.log('OK: reporte, pallets, totalizadores y comparativo interanual.');
+  get('filters').handlers.submit({preventDefault(){}});
+  respond(22,{filas:[row('2',1,3,9,'2026-12-01')],pallets:[{fecha:'2026-12-01',sucursal_id:'2',venta:0,cuenta_orden:0}]});await tick();
+  assert.match(get('simulationStatus').textContent,/0 de 1 días/);
+  assert.match(get('simulationBody').innerHTML,/Sin base suficiente/);
+  get('growth').value='201';get('growth').handlers.input();
+  assert.equal(get('simulationBody').innerHTML,'');
 })().catch(error=>{console.error(error);process.exitCode=1;});

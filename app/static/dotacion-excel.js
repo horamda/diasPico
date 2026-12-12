@@ -76,7 +76,7 @@
       const parsed=cellValue(metric.querySelector('strong').textContent);summary.getCell(r,5).value=parsed.value;summary.getCell(r,5).numFmt=parsed.format||'General';
       summary.mergeCells(r+1,1,r+1,8);summary.getCell(r+1,1).value=metric.querySelector('small').textContent;r+=3;
     }
-    for(const note of document.querySelectorAll('#coverage, #palletStatus, #results > .muted, #results > .panel .muted, aside.notes p, main > p.muted:last-child')) {
+    for(const note of document.querySelectorAll('#coverage, #palletStatus, #results > .muted, #results > .panel .muted, #reportPanel aside.notes p, #reportPanel > p.muted:last-child')) {
       summary.mergeCells(r,1,r,8);summary.getCell(r,1).value=note.textContent;summary.getCell(r,1).alignment={wrapText:true,vertical:'middle'};summary.getRow(r++).height=48;
     }
     for(const branchCard of document.querySelectorAll('#branches .branch')) {
@@ -89,6 +89,18 @@
     comparison.mergeCells('A3:F3');comparison.getCell('A3').value=document.getElementById('comparisonStatus').textContent;
     let end=table(comparison,document.querySelector('#comparisonBody').closest('table'),4);
     comparison.mergeCells(end+1,1,end+1,6);comparison.getCell(end+1,1).value=document.querySelector('#comparison > p:last-child').textContent;comparison.getCell(end+1,1).alignment={wrapText:true};comparison.getRow(end+1).height=95;
+    const simulationTable = document.getElementById('simulationTable');
+    if (simulationTable?.rows) {
+      const simulation = sheet('Simulador',14);
+      simulation.mergeCells('A3:N3');simulation.getCell('A3').value=document.getElementById('simulationStatus').textContent;
+      simulation.getCell('A3').alignment={wrapText:true};simulation.getRow(3).height=40;
+      let line = table(simulation,simulationTable,4)+2;
+      for (const note of document.querySelectorAll('#simulatorPanel .muted, #simulatorPanel aside p')) {
+        simulation.mergeCells(line,1,line,14);simulation.getCell(line,1).value=note.textContent;
+        simulation.getCell(line,1).alignment={wrapText:true};simulation.getRow(line++).height=45;
+      }
+      simulation.getColumn(13).width=34;simulation.getColumn(14).width=42;
+    }
     // Capture the displayed report before asynchronous image conversion or filter changes.
     const charts=[...document.querySelectorAll('.chart svg')].map(svg=>({title:svg.closest('section').querySelector('h2').textContent,legend:svg.parentElement.querySelector('.legend').textContent,snapshot:chartSnapshot(svg)}));
     const graphs=sheet('Gráficos',12);let anchor=4;
