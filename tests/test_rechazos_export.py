@@ -28,17 +28,16 @@ def saved(sucursales, mes='2026-07'):
     return load_workbook(stream)
 
 
-def test_main_uses_only_complete_and_detail_keeps_overlap():
+def test_both_sheets_use_only_complete_rejections():
     wb = saved([sample()])
     main, detail = wb.worksheets
     assert main['C7'].value == "='Detalle'!C8"
     assert detail['C8'].value == 4  # HL completos
-    assert detail['E8'].value == 2  # HL parciales
     assert main['F7'].value == "='Detalle'!C44"
     assert detail['C44'].value == 3
-    assert detail['E44'].value == 2
-    assert detail['G44'].value == 4  # Unión, no suma 3+2
-    assert detail['I44'].value == '=C44+E44-G44'
+    assert detail.max_column == 4
+    assert not any('parcial' in str(c.value).lower() or 'consolidado' in str(c.value).lower()
+                   for sheet in wb for row in sheet for c in row)
     assert main['I7'].value == "='Detalle'!C80"
     assert detail['C80'].value == 40
     assert main['G38'].value == '=IF(E38=0,"",F38/E38)'
@@ -48,6 +47,16 @@ def test_main_uses_only_complete_and_detail_keeps_overlap():
     assert 'TODOS LOS MOTIVOS' in detail['A150'].value
     assert main.freeze_panes == 'B7'
     assert main.auto_filter.ref == 'A6:J37'
+
+
+def test_partial_values_cannot_change_export():
+    branch = sample()
+    original = saved([branch])
+    for key in ('hl_parcial', 'pedidos_parcial', 'pedidos_ambos', 'importe_parcial', 'bultos_parcial'):
+        branch['datos'][0][key] = 999999
+    changed = saved([branch])
+    for before, after in zip(original, changed):
+        assert list(before.values) == list(after.values)
 
 
 def test_all_branches_are_separate_and_names_are_safe():

@@ -15,7 +15,7 @@ La opción Todas genera un par de hojas por sucursal, con nombre e identificador
 rechazadas completas y sus porcentajes. Usa únicamente motivos computables de la app.
 
 **Detalle**: bloques de HL, clientes/día, importes y bultos. Cada bloque muestra
-completos, parciales y consolidado, con porcentajes diarios y mensuales. Incluye
+únicamente rechazos completos, con porcentajes diarios y mensuales. Incluye
 dos alcances claramente separados: motivos computables y todos los motivos para
 conciliación. Este último no modifica el criterio de la hoja principal.
 
@@ -23,14 +23,16 @@ Ambos alcances usan mercadería y excluyen remitos/comodatos como la app. La mar
 `rechazo_total` se interpreta con la misma expresión del dashboard. Una línea
 completa no acredita que toda la compra del cliente/día haya sido rechazada.
 
-Un pedido es un cliente distinto por fecha y sucursal. El consolidado cuenta una
-sola vez a quienes tienen líneas completas y parciales. La columna Coinciden
-explica ese solapamiento. Los importes salen de los campos de origen, sin prorrateo.
+Un pedido es un cliente distinto por fecha y sucursal. Los rechazos parciales no
+se suman ni se muestran en ninguna hoja. Un cliente con líneas completas y parciales
+cuenta una vez entre los completos; sólo sus líneas completas aportan cantidades
+rechazadas. Los denominadores conservan toda la operación del período. Los importes
+salen de los campos de origen, sin prorrateo.
 
 Las sumas usan precisión de origen y los porcentajes mensuales dividen totales,
 sin promediar porcentajes diarios. Sin denominador, el porcentaje queda vacío.
 Se incluyen todos los días del mes; días sin registros aparecen en cero. Si todo
-el mes está vacío se informa en la principal. Los faltantes de importes y marcas
+el mes está vacío se informa en la principal. Los faltantes de importes
 se informan en Detalle y generan una advertencia en la principal.
 
 La clasificación de motivos es la configuración actual, no una foto histórica.

@@ -54,9 +54,8 @@ def get_datos(mes, sucursal='TODAS'):
         ('bultos', 'bultos', 'bultos_rechazados'),
     ):
         sumas.append(f'SUM(COALESCE({campo},0)) AS {key}')
-        for tipo, flag in (('completo', 'completo'), ('parcial', 'NOT completo')):
-            sumas.append(f'SUM(CASE WHEN computa AND {flag} THEN '
-                         f'COALESCE({rechazado},0) ELSE 0 END) AS {key}_{tipo}')
+        sumas.append(f'SUM(CASE WHEN computa AND completo THEN '
+                     f'COALESCE({rechazado},0) ELSE 0 END) AS {key}_completo')
     with pg_cursor() as cur:
         cur.execute(f"""
             WITH base AS (
@@ -78,11 +77,8 @@ def get_datos(mes, sucursal='TODAS'):
             SELECT fecha, suc AS sucursal, alcance, COUNT(*) AS lineas,
                    COUNT(DISTINCT pedido_key) AS pedidos,
                    COUNT(DISTINCT CASE WHEN computa AND completo THEN pedido_key END) AS pedidos_completo,
-                   COUNT(DISTINCT CASE WHEN computa AND NOT completo THEN pedido_key END) AS pedidos_parcial,
-                   COUNT(DISTINCT CASE WHEN computa THEN pedido_key END) AS pedidos_ambos,
                    COUNT(*) FILTER (WHERE importe_neto IS NULL) AS importes_faltantes,
-                   COUNT(*) FILTER (WHERE computa AND importe_neto_rechazado IS NULL) AS rechazos_importe_faltantes,
-                   COUNT(*) FILTER (WHERE computa AND NULLIF(TRIM(rechazo_total),'') IS NULL) AS marcas_faltantes,
+                   COUNT(*) FILTER (WHERE computa AND completo AND importe_neto_rechazado IS NULL) AS rechazos_importe_faltantes,
                    {', '.join(sumas)}
             FROM alcances GROUP BY fecha, suc, alcance ORDER BY suc, alcance, fecha
         """, {'desde': inicio, 'hasta': fin, 'sucursal': sucursal})
@@ -157,10 +153,10 @@ def build_workbook(data):
         _texto(main, 2, 'Sólo rechazos completos de motivos computables. Pedidos = clientes distintos por día.')
         _texto(main, 3, 'La marca completo corresponde a cada línea; no implica rechazo de toda la compra del cliente.')
         _texto(main, 4, 'Porcentajes mensuales sobre totales. Sin denominador, porcentaje vacío. Ver hoja Detalle.')
-        _texto(detail, 1, 'DETALLE Y CONCILIACIÓN — ' + titulo, last=9, fill='BFD8CC')
-        _texto(detail, 2, 'Fuente: ventas_detalle, artículos y configuración actual de motivos. Mercadería; sin remitos/comodatos.', last=9)
-        _texto(detail, 3, 'Consolidado de clientes sin duplicados. Coinciden = clientes/día presentes en completos y parciales.', last=9)
-        _texto(detail, 4, 'Clasificación de la app: marca afirmativa = completo; las demás = parcial. Días sin registros: cero.', last=9)
+        _texto(detail, 1, 'DETALLE DE RECHAZOS COMPLETOS — ' + titulo, last=4, fill='BFD8CC')
+        _texto(detail, 2, 'Fuente: ventas_detalle, artículos y configuración actual de motivos. Mercadería; sin remitos/comodatos.', last=4)
+        _texto(detail, 3, 'Sólo líneas con marca de rechazo completo. Clientes contados una vez por día y sucursal.', last=4)
+        _texto(detail, 4, 'Los porcentajes usan el volumen, los clientes y el importe del período como base. Días sin registros: cero.', last=4)
         for ws in (main, detail):
             for r in range(1, 5):
                 ws.row_dimensions[r].height = 30
@@ -173,11 +169,10 @@ def build_workbook(data):
             for key, metric, fmt in METRICAS:
                 if header > 6:
                     detail.row_breaks.append(Break(id=header - 1))
-                _texto(detail, header, f'{label} / {metric}', last=9, fill='BFD8CC')
+                _texto(detail, header, f'{label} / {metric}', last=4, fill='BFD8CC')
+                detail.row_dimensions[header].height = 30
                 header += 1
-                headers = ['Fecha', metric, 'Rechazo completo', '% completo', 'Rechazo parcial',
-                           '% parcial', 'Consolidado rechazado', '% consolidado',
-                           'Coinciden (cliente/día)' if key == 'pedidos' else '']
+                headers = ['Fecha', metric, 'Rechazo completo', '% completo']
                 for col, text in enumerate(headers, 1):
                     detail.cell(header, col, text)
                 first = header + 1
@@ -186,32 +181,25 @@ def build_workbook(data):
                     fecha = inicio.replace(day=day)
                     values = lookup.get((scope, fecha), {})
                     detail.cell(row, 1, fecha).number_format = 'dd/mm/yyyy'
-                    for col, field in ((2, key), (3, key + '_completo'), (5, key + '_parcial')):
+                    for col, field in ((2, key), (3, key + '_completo')):
                         detail.cell(row, col, values.get(field) or 0).number_format = fmt
-                    detail.cell(row, 7, (values.get('pedidos_ambos') or 0) if key == 'pedidos'
-                                else f'=C{row}+E{row}').number_format = fmt
-                    if key == 'pedidos':
-                        detail.cell(row, 9, f'=C{row}+E{row}-G{row}').number_format = '#,##0'
-                    for target, numerator in ((4, 'C'), (6, 'E'), (8, 'G')):
-                        _ratio(detail, row, target, numerator, 'B')
+                    _ratio(detail, row, 4, 'C', 'B')
                     if scope == 'app':
                         refs[key, day] = row
                 total = header + fin.day + 1
                 detail.cell(total, 1, 'TOTALES')
-                for col in (2, 3, 5, 7, 9) if key == 'pedidos' else (2, 3, 5, 7):
+                for col in (2, 3):
                     letter = get_column_letter(col)
                     detail.cell(total, col, f'=SUM({letter}{first}:{letter}{total-1})').number_format = fmt
-                for target, numerator in ((4, 'C'), (6, 'E'), (8, 'G')):
-                    _ratio(detail, total, target, numerator, 'B')
-                _estilo_tabla(detail, header, total, 9)
+                _ratio(detail, total, 4, 'C', 'B')
+                _estilo_tabla(detail, header, total, 4)
                 header = total + 3
 
         issues = {k: sum(r.get(k, 0) for r in suc['datos'] if r['alcance'] == 'app')
-                  for k in ('importes_faltantes', 'rechazos_importe_faltantes', 'marcas_faltantes')}
+                  for k in ('importes_faltantes', 'rechazos_importe_faltantes')}
         _texto(detail, header, 'Calidad de datos (computables): ' +
                f"{issues['importes_faltantes']} importes netos faltantes; " +
-               f"{issues['rechazos_importe_faltantes']} importes rechazados faltantes; " +
-               f"{issues['marcas_faltantes']} marcas vacías.", last=9)
+               f"{issues['rechazos_importe_faltantes']} importes de rechazo completo faltantes.", last=4)
         detail.row_dimensions[header].height = 32
         if any(issues.values()):
             _texto(main, 5, 'ATENCIÓN: hay datos faltantes; las sumas usan cero para importes vacíos. Ver Detalle.', fill='FFD6A0')
@@ -239,7 +227,9 @@ def build_workbook(data):
             _ratio(main, total, target, numerator, denominator)
         _estilo_tabla(main, 6, total, 10)
         _configurar(main, 10)
-        _configurar(detail, 9)
+        _configurar(detail, 4)
+        for col, width in (('A', 18), ('B', 32), ('C', 32), ('D', 24)):
+            detail.column_dimensions[col].width = width
         main.column_dimensions['H'].width = 23
         main.column_dimensions['I'].width = 23
         main.print_title_rows = '1:6'
