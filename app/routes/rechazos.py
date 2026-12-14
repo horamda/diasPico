@@ -1,11 +1,23 @@
 from datetime import date
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
 
-from app.services import cache_svc, rechazos_svc
+from app.services import cache_svc, rechazos_svc, rechazos_export_svc
 
 
 bp = Blueprint('rechazos', __name__, url_prefix='/api/rechazos')
+
+
+@bp.get('/mensual/export')
+def export_mensual():
+    try:
+        stream, filename, mimetype = rechazos_export_svc.export_mensual(
+            request.args.get('mes', ''), request.args.get('sucursal', 'TODAS'))
+        return send_file(stream, as_attachment=True, download_name=filename, mimetype=mimetype)
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 def _clear_dashboard_caches():

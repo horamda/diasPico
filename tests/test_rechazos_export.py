@@ -1,0 +1,96 @@
+from datetime import date
+from io import BytesIO
+
+import pytest
+from flask import Flask
+from openpyxl import load_workbook
+
+from app.routes.rechazos import bp
+from app.services import rechazos_export_svc as svc
+
+
+def sample(sid='2', nombre='Dolores'):
+    return {'id': sid, 'nombre': nombre, 'datos': [{
+        'fecha': date(2026, 7, 1), 'alcance': 'app',
+        'hl': 100, 'hl_completo': 4, 'hl_parcial': 2,
+        'pedidos': 10, 'pedidos_completo': 3, 'pedidos_parcial': 2,
+        'pedidos_ambos': 4,  # Un cliente aparece en ambos grupos.
+        'importe': 1000, 'importe_completo': 40, 'importe_parcial': 20,
+        'bultos': 200, 'bultos_completo': 8, 'bultos_parcial': 4,
+    }]}
+
+
+def saved(sucursales, mes='2026-07'):
+    inicio, fin = svc._periodo(mes)
+    stream = BytesIO()
+    svc.build_workbook({'inicio': inicio, 'fin': fin, 'sucursales': sucursales}).save(stream)
+    stream.seek(0)
+    return load_workbook(stream)
+
+
+def test_main_uses_only_complete_and_detail_keeps_overlap():
+    wb = saved([sample()])
+    main, detail = wb.worksheets
+    assert main['C7'].value == "='Detalle'!C8"
+    assert detail['C8'].value == 4  # HL completos
+    assert detail['E8'].value == 2  # HL parciales
+    assert main['F7'].value == "='Detalle'!C44"
+    assert detail['C44'].value == 3
+    assert detail['E44'].value == 2
+    assert detail['G44'].value == 4  # Unión, no suma 3+2
+    assert detail['I44'].value == '=C44+E44-G44'
+    assert main['I7'].value == "='Detalle'!C80"
+    assert detail['C80'].value == 40
+    assert main['G38'].value == '=IF(E38=0,"",F38/E38)'
+    assert main['F38'].value == '=SUM(F7:F37)'
+    assert main['A37'].value.date() == date(2026, 7, 31)
+    assert detail['B9'].value == 0  # Día sin registros
+    assert 'TODOS LOS MOTIVOS' in detail['A150'].value
+    assert main.freeze_panes == 'B7'
+    assert main.auto_filter.ref == 'A6:J37'
+
+
+def test_all_branches_are_separate_and_names_are_safe():
+    wb = saved([sample('1', '=Casa/central[]'), sample()])
+    assert wb.sheetnames == ['Rechazos completos 1', 'Detalle 1', 'Rechazos completos 2', 'Detalle 2']
+    assert wb.worksheets[0]['C7'].value == "='Detalle 1'!C8"
+    assert wb.worksheets[2]['C7'].value == "='Detalle 2'!C8"
+    assert wb.worksheets[0]['A1'].data_type == 's'
+
+
+def test_empty_leap_month_and_missing_data_warning():
+    wb = saved([{'id': '2', 'nombre': 'Dolores', 'datos': []}], '2028-02')
+    assert 'Sin registros' in wb.worksheets[0]['A5'].value
+    assert wb.worksheets[0]['A35'].value.date() == date(2028, 2, 29)
+    assert wb.worksheets[0]['A36'].value == 'TOTALES'
+    branch = sample()
+    branch['datos'][0]['rechazos_importe_faltantes'] = 1
+    assert 'ATENCIÓN' in saved([branch]).worksheets[0]['A5'].value
+
+
+@pytest.mark.parametrize('mes', ['', '2026-7', '2026-13', '0000-01', '2026-07-01'])
+def test_invalid_month_rejected_before_database(mes):
+    with pytest.raises(ValueError):
+        svc.get_datos(mes, '2')
+
+
+def test_export_route_returns_excel_and_validation_errors(monkeypatch):
+    app = Flask(__name__)
+    app.register_blueprint(bp)
+    monkeypatch.setattr(svc, 'get_datos', lambda mes, sucursal: {
+        'inicio': date(2026, 7, 1), 'fin': date(2026, 7, 31), 'sucursales': [sample()]})
+    response = app.test_client().get('/api/rechazos/mensual/export?mes=2026-07&sucursal=2')
+    assert response.status_code == 200
+    assert response.headers['Content-Disposition'].endswith('rechazos_2026-07_2.xlsx')
+    assert load_workbook(BytesIO(response.data)).sheetnames == ['Rechazos completos', 'Detalle']
+    def invalid(*args):
+        raise ValueError('Sucursal desconocida')
+    monkeypatch.setattr(svc, 'get_datos', invalid)
+    response = app.test_client().get('/api/rechazos/mensual/export?mes=2026-07&sucursal=xxx')
+    assert response.status_code == 400
+
+
+def test_unknown_branch_rejected(monkeypatch):
+    monkeypatch.setattr(svc.sucursales_svc, 'listar', lambda: [{'id': '2', 'nombre': 'Dolores'}])
+    with pytest.raises(ValueError, match='Sucursal desconocida'):
+        svc.get_datos('2026-07', 'unknown')

@@ -927,6 +927,16 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
   <!-- TAB ANALISIS RECHAZOS -->
   <div id="tab-analisis" style="display:none">
+    <div class="box" style="margin-bottom:12px">
+      <div class="sec">Excel mensual de rechazos</div>
+      <div class="filter-grid">
+        <div class="filter-field"><label for="rechazoExportMes">Mes</label><input id="rechazoExportMes" type="month" required></div>
+        <div class="filter-field"><label for="rechazoExportSucursal">Sucursal</label><select id="rechazoExportSucursal"><option value="TODAS">Todas (hojas por sucursal)</option><option value="1">Casa Central</option><option value="2">Dolores</option></select></div>
+        <button id="rechazoExportBtn" class="btn primary" onclick="exportRechazosMensual()">Exportar Excel</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted)">Principal: sólo rechazos completos computables. Detalle: completos, parciales, consolidado y comparación con todos los motivos.</p>
+      <div id="rechazoExportMsg" role="status" style="font-size:12px"></div>
+    </div>
     <div class="sec">Entrega y rechazos mes por mes</div>
     <div class="kpi-grid" id="analisisHlKpis"><div class="loading"><div class="spinner"></div>Cargando…</div></div>
     <div class="box" style="margin-top:8px">
@@ -2142,7 +2152,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=20260811-rechazos"></script>
+<script src="/static/app.js?v=20261214-rechazos-excel"></script>
 <script src="/static/simulador_logistico.js?v=20260524-1"></script>
 
 </body>

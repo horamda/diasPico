@@ -2911,6 +2911,17 @@ async function loadAnalisisHl() {
 // ─── DRAWER ──────────────────────────────────────────────────
 // ─── DROPSIZE ────────────────────────────────────────────────────────────────
 function initRechazosRankingFilters() {
+  const exportMes = document.getElementById('rechazoExportMes');
+  const exportSuc = document.getElementById('rechazoExportSucursal');
+  if (exportMes && !exportMes.value) exportMes.value = mesPad();
+  if (exportSuc && !exportSuc.dataset.ready) {
+    const globalSuc = document.getElementById('selSucursal');
+    if (globalSuc) {
+      exportSuc.replaceChildren(...Array.from(globalSuc.options, option => option.cloneNode(true)));
+    }
+    exportSuc.value = getSuc();
+    exportSuc.dataset.ready = '1';
+  }
   const suc = document.getElementById('rechazoRankingSucursal');
   const desde = document.getElementById('rechazoRankingDesde');
   const hasta = document.getElementById('rechazoRankingHasta');
@@ -2925,6 +2936,39 @@ function initRechazosRankingFilters() {
   if (hasta && !hasta.value) {
     const [y, m] = mesPad().split('-').map(Number);
     hasta.value = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  }
+}
+
+async function exportRechazosMensual() {
+  const mes = document.getElementById('rechazoExportMes').value;
+  const sucursal = document.getElementById('rechazoExportSucursal').value;
+  const msg = document.getElementById('rechazoExportMsg');
+  const btn = document.getElementById('rechazoExportBtn');
+  if (!/^\d{4}-\d{2}$/.test(mes)) {
+    msg.textContent = 'Seleccioná el mes a exportar.';
+    return;
+  }
+  btn.disabled = true;
+  msg.textContent = 'Generando Excel…';
+  try {
+    const response = await fetch(`${API}/api/rechazos/mensual/export?${new URLSearchParams({ mes, sucursal })}`);
+    if (!response.ok || !response.headers.get('content-type')?.includes('spreadsheetml')) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'No se pudo descargar el Excel. Revisá tu sesión e intentá nuevamente.');
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rechazos_${mes}_${sucursal}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    msg.textContent = 'Excel generado. Revisá tus descargas.';
+  } catch (error) {
+    msg.textContent = error.message;
+  } finally {
+    btn.disabled = false;
   }
 }
 

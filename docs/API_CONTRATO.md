@@ -148,6 +148,7 @@ Fuentes y alcance:
 | Metodo | Ruta |
 | --- | --- |
 | GET | `/api/rechazos` |
+| GET | `/api/rechazos/mensual/export` |
 | PATCH | `/api/rechazos/<motivo_key>` |
 | POST | `/api/rechazos/sync` |
 | GET | `/api/rechazos/diario/resumen` |
