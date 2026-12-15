@@ -34,7 +34,7 @@
 
 NDS, objetivos y score mantienen el significado combinado. Las tarjetas completas
 usan el mismo criterio que la hoja principal del **Excel mensual de rechazos**,
-que sigue excluyendo parciales en ambas hojas.
+que excluye parciales en Principal y Detalle. La hoja adicional Acumulado todos incluye completos y parciales de todos los motivos.
 
 ## API
 

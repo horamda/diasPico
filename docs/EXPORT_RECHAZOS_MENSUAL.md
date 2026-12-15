@@ -42,6 +42,19 @@ se informan en Detalle y generan una advertencia en la principal.
 La clasificación de motivos es la configuración actual, no una foto histórica.
 El libro contiene fórmulas que Excel recalcula al abrir.
 
+## Acumulado de todos los motivos
+
+La tercera hoja **Acumulado todos** muestra el mes y la sucursal seleccionados,
+con base, completos, parciales, acumulado sin duplicar, porcentaje y casos en
+revisión. Incluye motivos habilitados y deshabilitados, mantiene mercadería y
+excluye remitos/COMOD. Los casos en revisión quedan separados del acumulado.
+Comprobantes y clientes/día se cuentan de forma distinta a nivel mensual; el
+acumulado de clientes no se obtiene sumando completos y parciales.
+Con Todas se genera una tercera hoja para cada sucursal.
+
+Referencia noviembre 2026, Casa Central: 1.480,99 bultos rechazados,
+129,451 HL, $23.222.088,70, 295 clientes/día y 308 comprobantes.
+
 ## Validación de referencia
 
 Julio 2026, Dolores, base consultada durante la implementación:

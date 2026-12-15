@@ -57,6 +57,14 @@ def get_datos(mes, sucursal='TODAS'):
         sumas.append(f'SUM(COALESCE({campo},0)) AS {key}')
         sumas.append(f'SUM(CASE WHEN computa AND completo THEN '
                      f'COALESCE({rechazado},0) ELSE 0 END) AS {key}_completo')
+        for tipo, condicion in (('parcial', 'NOT completo'), ('acumulado', 'completo IS NOT NULL'),
+                                ('revision', 'completo IS NULL')):
+            sumas.append(f'SUM(CASE WHEN computa AND {condicion} THEN '
+                         f'COALESCE({rechazado},0) ELSE 0 END) AS {key}_{tipo}')
+    for key, campo in (('pedidos', 'pedido_key'), ('comprobantes', 'comprobante_key')):
+        for tipo, condicion in (('parcial', 'NOT completo'), ('acumulado', 'completo IS NOT NULL')):
+            sumas.append(f'COUNT(DISTINCT CASE WHEN computa AND {condicion} THEN {campo} END) AS {key}_{tipo}')
+    sumas.append('COUNT(DISTINCT CASE WHEN computa AND completo IS NULL THEN pedido_key END) AS pedidos_revision')
     with pg_cursor() as cur:
         cur.execute(f"""
             WITH base AS (
@@ -86,14 +94,20 @@ def get_datos(mes, sucursal='TODAS'):
                    COUNT(*) FILTER (WHERE sin_identidad) AS lineas_sin_comprobante,
                    COUNT(*) FILTER (WHERE importe_neto IS NULL) AS importes_faltantes,
                    COUNT(*) FILTER (WHERE computa AND completo AND importe_neto_rechazado IS NULL) AS rechazos_importe_faltantes,
+                   COUNT(*) FILTER (WHERE computa AND completo IS NOT NULL AND importe_neto_rechazado IS NULL) AS rechazos_importe_acumulado_faltantes,
                    {', '.join(sumas)}
-            FROM alcances GROUP BY fecha, suc, alcance ORDER BY suc, alcance, fecha
+            FROM alcances
+            GROUP BY GROUPING SETS ((fecha, suc, alcance), (suc, alcance))
+            ORDER BY suc, alcance, fecha
         """, {'desde': inicio, 'hasta': fin, 'sucursal': sucursal})
-        rows = [dict(r) for r in cur.fetchall()]
+        result = [dict(r) for r in cur.fetchall()]
+        acumulados = [r for r in result if r['fecha'] is None and r['alcance'] == 'todos']
+        rows = [r for r in result if r['fecha'] is not None]
     # Incluye sucursales históricas con datos aunque ya no figuren en el catálogo.
     ids = sorted(set(nombres) | {r['sucursal'] for r in rows}) if sucursal == 'TODAS' else [sucursal]
     return {'inicio': inicio, 'fin': fin, 'sucursales': [
         {'id': sid, 'nombre': nombres.get(sid, f'Sucursal {sid}'),
+         'acumulado_todos': next((r for r in acumulados if r['sucursal'] == sid), {}),
          'datos': [r for r in rows if r['sucursal'] == sid]} for sid in ids
     ]}
 
@@ -245,8 +259,43 @@ def build_workbook(data):
         main.page_setup.fitToHeight = 1
         main.auto_filter.ref = f'A6:J{total-1}'
         detail.freeze_panes = 'B8'
+        _agregar_acumulado(wb, suc, titulo, suffix)
     wb.active = 0
     return wb
+
+
+def _agregar_acumulado(wb, suc, titulo, suffix):
+    ws = wb.create_sheet('Acumulado todos' + suffix)
+    values = suc.get('acumulado_todos') or {}
+    _texto(ws, 1, 'ACUMULADO MENSUAL — TODOS LOS MOTIVOS — ' + titulo, last=7, fill='BFD8CC')
+    _texto(ws, 2, 'Incluye motivos habilitados y deshabilitados. Sólo mercadería; sin remitos ni COMOD.', last=7)
+    _texto(ws, 3, 'Acumulado: completos y parciales. Comprobantes y clientes/día contados sin duplicar dentro del mes y sucursal.', last=7)
+    _texto(ws, 4, 'Un cliente/día puede tener comprobantes de ambos tipos: sus conteos no se suman. En revisión se informa aparte y no integra el acumulado.', last=7)
+    issues = any(values.get(k) for k in ('comprobantes_revision', 'lineas_sin_comprobante', 'importes_faltantes', 'rechazos_importe_acumulado_faltantes'))
+    if not values:
+        _texto(ws, 5, 'Sin registros para esta sucursal y mes.', last=7, fill='FFD6A0')
+    elif issues:
+        _texto(ws, 5, f"ATENCIÓN: {values.get('comprobantes_revision', 0)} comprobantes en revisión; "
+               f"{values.get('lineas_sin_comprobante', 0)} líneas sin identificación; "
+               f"{values.get('importes_faltantes', 0)} importes netos faltantes; "
+               f"{values.get('rechazos_importe_acumulado_faltantes', 0)} importes de rechazo faltantes.", last=7, fill='FFD6A0')
+    headers = ['Indicador', 'Base del mes', 'Completos', 'Parciales', 'Acumulado sin duplicar', '% acumulado / base', 'En revisión (excluido)']
+    for col, label in enumerate(headers, 1):
+        ws.cell(6, col, label)
+    for row, (key, label, fmt) in enumerate(METRICAS, 7):
+        ws.cell(row, 1, label)
+        for col, field in ((2, key), (3, key + '_completo'), (4, key + '_parcial'),
+                           (5, key + '_acumulado'), (7, key + '_revision')):
+            ws.cell(row, col, values.get(field) or 0).number_format = fmt
+        _ratio(ws, row, 6, 'E', 'B')
+    _estilo_tabla(ws, 6, 11, 7)
+    _configurar(ws, 7)
+    ws.column_dimensions['A'].width = 38
+    for col in ('B', 'C', 'D', 'E', 'G'):
+        ws.column_dimensions[col].width = 24
+    for row in range(1, 6):
+        ws.row_dimensions[row].height = 34
+    ws.page_setup.fitToHeight = 1
 
 
 def export_mensual(mes, sucursal='TODAS'):
