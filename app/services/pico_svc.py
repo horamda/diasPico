@@ -24,8 +24,10 @@ from reportlab.lib.units import cm
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table, TableStyle
 
 from app.database import pg_cursor
+from app.services.rechazos_metricas import (RECHAZO_TOTAL_FLAG, select_desglose, desglose, sumar_desgloses, solo_rechazados)
 from app.services.articulos_svc import ensure_articulos_table
 from app.services.rechazos_svc import ensure_table as ensure_rechazos_table
+from app.services.rechazos_svc import PEDIDO_KEY as RECHAZO_PEDIDO_KEY
 from app.services.transportes_svc import ensure_transportes_table
 from app.services.ventas_svc import ensure_ventas_detalle_table
 
@@ -186,7 +188,7 @@ V_DOCUMENT_KEY = (
 V_CLIENT_KEY = (
     "NULLIF(TRIM(v.cliente), '')"
 )
-V_PEDIDO_KEY = f"v.fecha::text || '|' || {V_CLIENT_KEY}"
+V_PEDIDO_KEY = RECHAZO_PEDIDO_KEY
 V_TRUCK_KEY = "COALESCE(NULLIF(TRIM(v.transporte), ''), NULLIF(TRIM(v.descripcion_transporte), ''), 'SIN_TRANSPORTE')"
 V_TRUCK_DAY_KEY = f"v.fecha::text || '|' || {V_TRUCK_KEY}"
 V_PALLETS_EXPR = "CASE WHEN COALESCE(a.bultos_por_pallet, 0) > 0 THEN COALESCE(v.bultos, 0) / a.bultos_por_pallet ELSE 0 END"
@@ -194,12 +196,12 @@ V_IS_RMCYO = (
     f"({V_DOC_CODE} LIKE 'rmcyo%%' "
     f"OR {V_DOC_DETAIL} LIKE '%%cuenta%%orden%%')"
 )
-V_RECHAZO_TOTAL_FLAG = (
-    "LOWER(TRIM(COALESCE(v.rechazo_total, ''))) IN "
-    "('si', 'sí', 'sí', 's', 'yes', 'y', 'true', '1', 'x')"
-)
+V_RECHAZO_TOTAL_FLAG = RECHAZO_TOTAL_FLAG
 V_IS_REC_TOTAL = f"({V_IS_REC} AND {V_RECHAZO_TOTAL_FLAG})"
 V_IS_REC_PARCIAL = f"({V_IS_REC} AND NOT {V_RECHAZO_TOTAL_FLAG})"
+V_DESGLOSE_SELECT = (select_desglose(V_IS_REC, V_PEDIDO_KEY) + ',\n' +
+                     select_desglose(f'({V_IS_REC} AND {V_IS_RMCYO})', V_PEDIDO_KEY,
+                                     prefix='rmcyo', base_condition=V_IS_RMCYO))
 
 
 def _suc_filter(sucursal: str, table_alias: str = '') -> str:
@@ -1025,6 +1027,7 @@ def get_calendario(
                 SUM({V_PALLETS_EXPR}) AS pallets,
                 SUM(COALESCE(v.importe_neto, 0)) AS importe,
                 COUNT(DISTINCT CASE WHEN {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS p_rec,
+                {V_DESGLOSE_SELECT},
                 COUNT(DISTINCT {V_PEDIDO_KEY}) AS p_tot,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} THEN {V_PEDIDO_KEY} END) AS rmcyo_pedidos,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} AND {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS rmcyo_p_rec,
@@ -1058,6 +1061,7 @@ def get_calendario(
                 SUM({V_PALLETS_EXPR}) AS pallets,
                 SUM(COALESCE(v.importe_neto, 0)) AS importe,
                 COUNT(DISTINCT CASE WHEN {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS p_rec,
+                {V_DESGLOSE_SELECT},
                 COUNT(DISTINCT {V_PEDIDO_KEY}) AS p_tot,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} THEN {V_PEDIDO_KEY} END) AS rmcyo_pedidos,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} AND {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS rmcyo_p_rec,
@@ -1155,6 +1159,7 @@ def get_calendario(
 
         dias_raw.append({
             'fecha': fk,
+            'rechazos_desglose': desglose(dt),
             'pedidos': pedidos,
             'bultos': round(bultos, 1),
             'pallets': round(pallets, 2),
@@ -1276,6 +1281,7 @@ def get_calendario(
     sum_camiones = int(det_mes.get('camiones') or 0)
 
     kpis = {
+        'rechazos_desglose': desglose(det_mes),
         'dias': int(det_mes.get('dias') or len(det_map)),
         'bultos': round(sum_b_tot, 1),
         'hectolitros': round(sum_hl_tot, 1),
@@ -1352,6 +1358,7 @@ def get_calendario(
                     SUM({V_PALLETS_EXPR}) AS pallets,
                     SUM(COALESCE(v.importe_neto, 0)) AS importe,
                     COUNT(DISTINCT CASE WHEN {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS p_rec,
+                {V_DESGLOSE_SELECT},
                     COUNT(DISTINCT {V_PEDIDO_KEY}) AS p_tot,
                     COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} THEN {V_PEDIDO_KEY} END) AS rmcyo_pedidos,
                     COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} AND {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS rmcyo_p_rec,
@@ -1406,6 +1413,7 @@ def get_calendario(
             dias_anterior.append({
                 'dia': d,
                 'fecha_ant': fk_ant,
+                'rechazos_desglose': desglose(dt),
                 'bultos': round(b, 1),
                 'hectolitros': round(hl, 1),
                 'pallets': round(pallets, 2),
@@ -2964,6 +2972,7 @@ def get_kpis(sucursal: str, mes: str) -> dict:
                 SUM({V_PALLETS_EXPR}) AS pallets,
                 SUM(COALESCE(v.importe_neto, 0)) AS importe,
                 COUNT(DISTINCT CASE WHEN {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS p_rec,
+                {V_DESGLOSE_SELECT},
                 COUNT(DISTINCT {V_PEDIDO_KEY}) AS p_tot,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} THEN {V_PEDIDO_KEY} END) AS rmcyo_pedidos,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} AND {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS rmcyo_p_rec,
@@ -3014,6 +3023,7 @@ def get_kpis(sucursal: str, mes: str) -> dict:
         'rechazo_hl_parcial': round(hl_rec_parcial, 1),
         'rechazo_hl_total': round(hl_rec_total, 1),
         'rechazo_pedidos': p_rec,
+        'rechazos_desglose': desglose(d),
         'rmcyo_bultos': round(rmcyo_bultos, 1),
         'rmcyo_hl': round(rmcyo_hl, 1),
         'rmcyo_rechazo_bultos': round(rmcyo_b_rec, 1),
@@ -3082,6 +3092,7 @@ def get_historico(
                 SUM({V_PALLETS_EXPR}) AS pallets,
                 SUM(COALESCE(v.importe_neto, 0)) AS importe,
                 COUNT(DISTINCT CASE WHEN {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS p_rec,
+                {V_DESGLOSE_SELECT},
                 COUNT(DISTINCT {V_PEDIDO_KEY}) AS p_tot,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} THEN {V_PEDIDO_KEY} END) AS rmcyo_pedidos,
                 COUNT(DISTINCT CASE WHEN {V_IS_RMCYO} AND {V_IS_REC} THEN {V_PEDIDO_KEY} END) AS rmcyo_p_rec,
@@ -3186,6 +3197,7 @@ def get_historico(
             'rechazo_hl_parcial': round(hrp, 1),
             'rechazo_hl_total': round(hrt, 1),
             'rechazo_pedidos': pr,
+            'rechazos_desglose': desglose(d),
             'rmcyo_bultos': round(rb, 1),
             'rmcyo_hl': round(rh, 1),
             'rmcyo_rechazo_bultos': round(rbr, 1),
@@ -3223,6 +3235,7 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
     with pg_cursor() as cur:
         cur.execute(f"""
             SELECT TO_CHAR(v.fecha,'YYYY-MM') AS mes,
+                {V_DESGLOSE_SELECT},
                 SUM(COALESCE(v.bultos, 0)) AS bultos_total,
                 SUM(CASE WHEN {is_rec} THEN COALESCE(v.bultos_rechazados, 0) ELSE 0 END) AS bultos_rechazo,
                 SUM(CASE WHEN {V_IS_REC_PARCIAL} THEN COALESCE(v.bultos_rechazados, 0) ELSE 0 END) AS bultos_rechazo_parcial,
@@ -3254,6 +3267,7 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
 
         cur.execute(f"""
             SELECT COALESCE(rz.sector, 'Sin sector') AS sector,
+                {select_desglose(V_IS_REC, V_PEDIDO_KEY)},
                 COALESCE(v.motivo_rechazo, 'Sin motivo') AS motivo,
                 SUM(COALESCE(v.bultos_rechazados, 0)) AS bultos_rechazo,
                 SUM(CASE WHEN {V_RECHAZO_TOTAL_FLAG} THEN COALESCE(v.bultos_rechazados, 0) ELSE 0 END) AS bultos_rechazo_total,
@@ -3320,6 +3334,7 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
         pct_pedidos = round(pedidos_rechazo / pedidos_total * 100, 2) if pedidos_total else 0
         row = {
             'mes': r['mes'],
+            'rechazos_desglose': desglose(r),
             'bultos_total': round(bultos_total, 1),
             'bultos_despachado': round(bultos_despachado, 1),
             'bultos_entregado': round(bultos_despachado, 1),
@@ -3381,6 +3396,7 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
         bultos_total_rec = float(r.get('bultos_rechazo_total') or 0)
         motivos.append({
             'sector': r.get('sector') or 'Sin sector',
+            'rechazos_desglose': solo_rechazados(r),
             'motivo': r.get('motivo') or 'Sin motivo',
             'bultos_rechazo': round(bultos, 1),
             'bultos_rechazo_parcial': round(bultos_parcial, 1),
@@ -3401,6 +3417,7 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
         'meses': meses,
         'motivos': motivos,
         'totales': {
+            'rechazos_desglose': sumar_desgloses(meses_raw),
             'bultos_total': round(total_bultos, 1),
             'bultos_despachado': round(total_bultos, 1),
             'bultos_entregado': round(total_bultos, 1),
@@ -3530,6 +3547,7 @@ def get_detalle_dia(sucursal: str, fecha: date) -> dict:
 
         cur.execute(f"""
             SELECT COALESCE(v.motivo_rechazo,'Sin motivo') AS motivo,
+                {select_desglose(V_IS_REC, V_PEDIDO_KEY)},
                 COUNT(DISTINCT {V_PEDIDO_KEY}) AS pedidos,
                 COUNT(*) AS ocurrencias,
                 SUM(COALESCE(v.bultos_rechazados, 0)) AS bultos,
@@ -3548,6 +3566,11 @@ def get_detalle_dia(sucursal: str, fecha: date) -> dict:
             GROUP BY motivo ORDER BY bultos DESC
         """, p)
         rechazos = [dict(r) for r in cur.fetchall()]
+        for r in rechazos:
+            r['rechazos_desglose'] = solo_rechazados(r)
+            for key in list(r):
+                if key.startswith('rec_'):
+                    del r[key]
 
         cur.execute(f"""
             SELECT DISTINCT

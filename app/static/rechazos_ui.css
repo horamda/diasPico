@@ -1,0 +1,17 @@
+.rec-panel{margin:14px 0;padding:14px;border:1px solid #64748b55;border-radius:10px;break-inside:avoid;color:inherit}
+.rec-panel h3,.rec-panel h4{margin:0 0 10px;font-size:14px}
+.rec-panel h4 small{font-weight:normal;opacity:.8;margin-left:10px}
+.rec-note{font-size:12px;line-height:1.5;opacity:.85;margin:6px 0 14px}
+.rec-metric{margin-top:16px}
+.rec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rec-card{padding:12px;border:1px solid #64748b55;border-top:3px solid #64748b;border-radius:6px;min-width:0;background:#64748b0a}
+.rec-completos{border-top-color:#ef4444}.rec-parciales{border-top-color:#f59e0b}.rec-combinados{border-top-color:#60a5fa}
+.rec-card .rec-label{font-size:11px;letter-spacing:.02em;margin-bottom:7px}
+.rec-card strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rec-card span{display:block;font-size:14px;margin-top:5px;font-variant-numeric:tabular-nums}
+.rec-card small{display:block;font-size:10px;opacity:.8;margin-top:6px}
+.rec-cell{white-space:nowrap;font-size:11px;line-height:1.6}
+#tablaHistorico,#tablaDias,#analisisHlTabla,#analisisHlMotivos{overflow-x:auto}
+#drawerBody .rec-grid{grid-template-columns:1fr}
+@media(max-width:650px){.rec-grid{grid-template-columns:1fr}.rec-card strong{font-size:18px}}
+@media print{.rec-panel{color:#111}.rec-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.rec-card{background:white}.rec-card strong{font-size:14px}}

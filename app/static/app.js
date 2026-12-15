@@ -188,6 +188,7 @@ function _kpiProyeccion(kAnt) {
     rechazo_hl_parcial: kAnt.rechazo_hl_parcial ?? 0,
     rechazo_hl_total: kAnt.rechazo_hl_total ?? 0,
     rechazo_pedidos: kAnt.rechazo_pedidos ?? 0,
+    rechazos_desglose: kAnt.rechazos_desglose,
     pct_rechazo_bultos: kAnt.pct_rechazo_bultos ?? 0,
     pct_rechazo_hl: kAnt.pct_rechazo_hl ?? 0,
     pct_rechazo_pedidos: kAnt.pct_rechazo_pedidos ?? 0,
@@ -574,6 +575,7 @@ async function loadMes() {
           rechazo_hl_parcial: d.rechazo_hl_parcial ?? 0,
           rechazo_hl_total: d.rechazo_hl_total ?? 0,
           rechazo_pedidos: d.rechazo_pedidos ?? 0,
+          rechazos_desglose: d.rechazos_desglose,
           rmcyo_bultos: d.rmcyo_bultos ?? 0,
           rmcyo_hl: d.rmcyo_hl ?? 0,
           rmcyo_pedidos: d.rmcyo_pedidos ?? 0,
@@ -698,28 +700,14 @@ function renderKpiGrid(d) {
         kpiMetricCard('Bultos despachados', fmtN(Math.round(d.bultos ?? 0)), 'grn'),
         kpiMetricCard('RMCYO bultos', fmtN(Math.round(d.rmcyo_bultos ?? 0)), 'grn'),
       ]),
-      kpiBand('Rechazos', 'bad', [
-        kpiMetricCard('Bultos rechazados', fmt1(d.rechazo_bultos ?? 0), 'red'),
-        kpiMetricCard('% rechazo bultos', fmtPct1(d.pct_rechazo_bultos ?? 0), 'red', kpiGoalBadge(d.objetivos?.pct_rechazo_bultos)),
-        kpiMetricCard('Bultos con rechazo parcial', fmt1(d.rechazo_bultos_parcial ?? 0), 'red'),
-        kpiMetricCard('Bultos con rechazo completo', fmt1(d.rechazo_bultos_total ?? 0), 'red'),
-        kpiMetricCard('RMCYO bultos rechazados', fmt1(d.rmcyo_rechazo_bultos ?? 0), 'red'),
-        kpiMetricCard('% RMCYO rechazo bultos', fmtPct1(d.rmcyo_pct_rechazo_bultos ?? 0), 'red', kpiGoalBadge(d.objetivos?.rmcyo_pct_rechazo_bultos)),
-      ]),
+      kpiBand('Rechazos por tipo', 'bad', RechazosUI.cards(d.rechazos_desglose, 'bultos')),
     ]),
     kpiGroup('Hectolitros', [
       kpiBand('Positivos', 'good', [
         kpiMetricCard('HL despachados', fmtN(Math.round(d.hectolitros ?? 0)), 'grn'),
         kpiMetricCard('RMCYO HL', fmtN(Math.round(d.rmcyo_hl ?? 0)), 'grn'),
       ]),
-      kpiBand('Rechazos', 'bad', [
-        kpiMetricCard('HL rechazados', fmt1(d.rechazo_hl ?? 0), 'red'),
-        kpiMetricCard('% rechazo HL', fmtPct1(d.pct_rechazo_hl ?? 0), 'red', kpiGoalBadge(d.objetivos?.pct_rechazo_hl)),
-        kpiMetricCard('HL con rechazo parcial', fmt1(d.rechazo_hl_parcial ?? 0), 'red'),
-        kpiMetricCard('HL con rechazo completo', fmt1(d.rechazo_hl_total ?? 0), 'red'),
-        kpiMetricCard('RMCYO HL rechazados', fmt1(d.rmcyo_rechazo_hl ?? 0), 'red'),
-        kpiMetricCard('% RMCYO rechazo HL', fmtPct1(d.rmcyo_pct_rechazo_hl ?? 0), 'red', kpiGoalBadge(d.objetivos?.rmcyo_pct_rechazo_hl)),
-      ]),
+      kpiBand('Rechazos por tipo', 'bad', RechazosUI.cards(d.rechazos_desglose, 'hl')),
     ]),
     kpiGroup('PDV', [
       kpiBand('Positivos', 'good', [
@@ -727,13 +715,9 @@ function renderKpiGrid(d) {
         kpiMetricCard('PDV únicos', fmtN(d.clientes ?? 0), 'grn'),
         kpiMetricCard('RMCYO PDV', fmtN(d.rmcyo_pedidos ?? 0), 'grn'),
       ]),
-      kpiBand('Rechazos', 'bad', [
-        kpiMetricCard('PDV rechazados', fmtN(d.rechazo_pedidos ?? 0), 'red'),
-        kpiMetricCard('% rechazo PDV', fmtPct1(d.pct_rechazo_pedidos ?? 0), 'red', kpiGoalBadge(d.objetivos?.pct_rechazo_pedidos)),
-        kpiMetricCard('RMCYO PDV rechazados', fmtN(d.rmcyo_rechazo_pedidos ?? 0), 'red'),
-        kpiMetricCard('% RMCYO rechazo PDV', fmtPct1(d.rmcyo_pct_rechazo_pedidos ?? 0), 'red', kpiGoalBadge(d.objetivos?.rmcyo_pct_rechazo_pedidos)),
-      ]),
+      kpiBand('Rechazos por tipo', 'bad', RechazosUI.cards(d.rechazos_desglose, 'pedidos')),
     ]),
+    kpiGroup('Importe rechazado', [kpiBand('Rechazos por tipo', 'bad', RechazosUI.cards(d.rechazos_desglose, 'importe'), true)]),
     kpiGroup('Pallets y UP', [
       kpiBand('Positivos', 'good', [
         kpiMetricCard('Pallets', fmtN(Math.round(d.pallets ?? 0)), 'grn'),
@@ -748,7 +732,10 @@ function renderKpiGrid(d) {
       ], true),
     ]),
   ];
-  document.getElementById('kpiGrid').innerHTML = groups.join('');
+  document.getElementById('kpiGrid').innerHTML = RechazosUI.note(d.rechazos_desglose) + groups.join('') +
+    (d.rechazos_desglose?.rmcyo ? `<details><summary>Ver rechazos RMCYO por tipo</summary>${RechazosUI.render(d.rechazos_desglose.rmcyo)}</details>` : '') +
+    '<p class="rec-note">Los objetivos y el NDS existentes evalúan rechazos combinados (completos y parciales).</p>' +
+    Object.values(d.objetivos || {}).map(goal => kpiGoalBadge(goal)).join('');
 }
 
 function _renderTablaDiasProyeccion() {
@@ -799,7 +786,7 @@ function renderTablaDias() {
   let html = `<table class="rtbl"><thead><tr>
     <th>Fecha</th><th>Bultos</th><th>HL</th><th>Pallets</th><th>UP</th><th>PDV atendidos</th><th>PDV únicos</th>
     <th>NDS</th><th>Ausentismo</th>
-    <th>% rechazo PDV</th><th>% rechazo blt.</th><th>% rechazo HL</th><th>Salidas</th>
+    <th>Rechazos clientes por tipo</th><th>Rechazos bultos por tipo</th><th>Rechazos HL por tipo</th><th>Salidas</th>
     <th>Dot. S1</th><th>Dot. S2</th>
     <th>Pico</th><th>Feriado</th><th>Evento</th>
   </tr></thead><tbody>`;
@@ -831,9 +818,9 @@ function renderTablaDias() {
       <td style="font-family:var(--mono)">${fmtN(d.clientes_unicos || 0)}</td>
       <td style="font-family:var(--mono);font-weight:${(d.nds ?? 100) < 85 ? '700' : '400'};color:${(d.nds ?? 100) < 85 ? 'var(--red)' : (d.nds ?? 100) < 95 ? 'var(--acc)' : 'var(--grn)'}">${d.nds ?? 100}%</td>
       <td style="font-family:var(--mono);color:${(d.ausentismo || 0) >= 3 ? 'var(--red)' : (d.ausentismo || 0) > 0 ? 'var(--acc)' : 'var(--muted)'}">${d.ausentismo || 0}</td>
-      <td style="font-family:var(--mono);color:${(d.pct_rechazo_pedidos ?? 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${d.pct_rechazo_pedidos ?? 0}%</td>
-      <td style="font-family:var(--mono);color:${(d.pct_rechazo_bultos ?? 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${d.pct_rechazo_bultos ?? 0}%</td>
-      <td><span class="pct-pill ${(d.pct_rechazo_hl ?? 0) > 5 ? 'bad' : 'ok'}">${fmtPct1(d.pct_rechazo_hl ?? 0)}</span></td>
+      <td>${RechazosUI.cell(d.rechazos_desglose, 'pedidos')}</td>
+      <td>${RechazosUI.cell(d.rechazos_desglose, 'bultos')}</td>
+      <td>${RechazosUI.cell(d.rechazos_desglose, 'hl')}</td>
       <td style="font-family:var(--mono)">${d.dot?.tiene_datos ? d.dot.total_camiones : d.camiones_salidos}</td>
       <td style="font-family:var(--mono)">${d.dot?.s1 ? `${d.dot.s1.personas}p` : '<span style="color:var(--muted)">?</span>'}</td>
       <td style="font-family:var(--mono)">${d.dot?.tiene_s2 ? `<span style="color:var(--grn);font-weight:600">${d.dot.s2?.personas ?? 0}p</span>` : '<span style="color:var(--muted)">?</span>'}</td>
@@ -870,7 +857,7 @@ function renderRechazoPctCharts() {
     layout: { padding: { top: 10, right: 6, bottom: 0, left: 0 } },
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { display: false },
+      legend: { display: true, labels: { color: "#9aa4b2", boxWidth: 12 } },
       tooltip: {
         callbacks: {
           title: items => {
@@ -896,9 +883,9 @@ function renderRechazoPctCharts() {
   };
 
   const configs = [
-    { id: 'rechazoPdvChart', key: 'pct_rechazo_pedidos', label: '% rechazo PDV', color: '#e05c5c' },
-    { id: 'rechazoBultosChart', key: 'pct_rechazo_bultos', label: '% rechazo bultos', color: '#f5a623' },
-    { id: 'rechazoHlChart', key: 'pct_rechazo_hl', label: '% rechazo HL', color: '#a78bfa' },
+    { id: 'rechazoPdvChart', key: 'pct_rechazo_pedidos', label: '% rechazo PDV combinado', color: '#e05c5c' },
+    { id: 'rechazoBultosChart', key: 'pct_rechazo_bultos', label: '% rechazo bultos combinado', color: '#f5a623' },
+    { id: 'rechazoHlChart', key: 'pct_rechazo_hl', label: '% rechazo HL combinado', color: '#a78bfa' },
   ];
 
   configs.forEach(cfg => {
@@ -908,20 +895,14 @@ function renderRechazoPctCharts() {
       type: 'line',
       data: {
         labels,
-        datasets: [{
-          label: cfg.label,
-          data: diasData.map(d => Number(d[cfg.key] || 0)),
-          borderColor: cfg.color,
-          backgroundColor: `${cfg.color}22`,
-          borderWidth: 2,
-          pointRadius: 3,
-          pointHoverRadius: 5,
-          tension: .25,
-          fill: true,
-          valueFormatter: raw => fmtPct1(raw || 0),
-        }],
+        datasets: [['completos', 'Total / completo', '#ef4444'], ['parciales', 'Parcial', '#f59e0b'], ['combinados', 'Combinado', '#60a5fa']].map(([type, label, color]) => ({
+          label,
+          data: diasData.map(d => d.rechazos_desglose?.[type]?.['pct_' + cfg.key.replace('pct_rechazo_', '')] ?? null),
+          borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 2,
+          tension: .2, fill: false,
+        })),
       },
-      plugins: [chartValueLabels],
+
       options: baseOptions,
     });
   });
@@ -982,7 +963,7 @@ async function loadHistorico() {
 
     let html = `<table class="rtbl"><thead><tr>
       <th>Mes</th><th>Bultos</th><th>HL</th><th>Pallets</th><th>UP</th><th>PDV atendidos</th><th>PDV únicos</th>
-      <th>% rechazo PDV</th><th>% rechazo blt.</th><th>% rechazo HL</th><th>Salidas</th><th>Días</th><th>Días pico</th>
+      <th>Rechazos clientes por tipo</th><th>Rechazos bultos por tipo</th><th>Rechazos HL por tipo</th><th>Salidas</th><th>Días</th><th>Días pico</th>
     </tr></thead><tbody>`;
     visibles.forEach(x => {
       const picoTitle = `Métrica: ${metricSummaryLabel(x.metrica_pico || m)} | Prom.: ${fmtN(Math.round(x.promedio_pico || 0))} | Umbral: ${fmtN(Math.round(x.umbral_pico || 0))}`;
@@ -994,9 +975,9 @@ async function loadHistorico() {
         <td style="font-family:var(--mono)">${fmtN(Math.round(x.up || 0))}</td>
         <td style="font-family:var(--mono)">${fmtN(x.pedidos)}</td>
         <td style="font-family:var(--mono)">${fmtN(x.clientes || 0)}</td>
-        <td style="font-family:var(--mono);color:${(x.pct_rechazo_pedidos ?? 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${x.pct_rechazo_pedidos ?? 0}%</td>
-        <td style="font-family:var(--mono);color:${(x.pct_rechazo_bultos ?? 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${x.pct_rechazo_bultos ?? 0}%</td>
-        <td style="font-family:var(--mono);color:${(x.pct_rechazo_hl ?? 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${x.pct_rechazo_hl ?? 0}%</td>
+        <td>${RechazosUI.cell(x.rechazos_desglose, 'pedidos')}</td>
+        <td>${RechazosUI.cell(x.rechazos_desglose, 'bultos')}</td>
+        <td>${RechazosUI.cell(x.rechazos_desglose, 'hl')}</td>
         <td style="font-family:var(--mono)">${x.camiones_sheets || x.camiones}</td>
         <td style="font-family:var(--mono)">${x.dias}</td>
         <td title="${esc(picoTitle)}"><span class="tag pico">${fmtN(x.dias_pico || 0)}</span></td>
@@ -2796,24 +2777,7 @@ async function loadAnalisisHl() {
       return;
     }
 
-    document.getElementById('analisisHlKpis').innerHTML = `
-      <div class="kpi pur"><div class="kpi-lbl">HL despachados</div><div class="kpi-val pur">${fmtN(Math.round(tot.hl_total || 0))}</div></div>
-      <div class="kpi red"><div class="kpi-lbl">Total HL rechazados</div><div class="kpi-val red">${fmt1(tot.hl_rechazo || 0)}</div></div>
-      <div class="kpi red"><div class="kpi-lbl">% rechazo HL</div><div class="kpi-val red">${fmtPct1(tot.pct_rechazo_hl || 0)}</div></div>
-      <div class="kpi pur"><div class="kpi-lbl">HL rechazo parcial</div><div class="kpi-val pur">${fmt1(tot.hl_rechazo_parcial || 0)}</div></div>
-      <div class="kpi pur"><div class="kpi-lbl">HL rechazo completo</div><div class="kpi-val pur">${fmt1(tot.hl_rechazo_total || 0)}</div></div>
-      <div class="kpi blu"><div class="kpi-lbl">Bultos despachados</div><div class="kpi-val blu">${fmtN(Math.round(tot.bultos_total || 0))}</div></div>
-      <div class="kpi ora"><div class="kpi-lbl">Total bultos rechazados</div><div class="kpi-val ora">${fmt1(tot.bultos_rechazo || 0)}</div></div>
-      <div class="kpi ora"><div class="kpi-lbl">% rechazo bultos</div><div class="kpi-val ora">${fmtPct1(tot.pct_rechazo_bultos || 0)}</div></div>
-      <div class="kpi ora"><div class="kpi-lbl">Bultos rechazo parcial</div><div class="kpi-val ora">${fmt1(tot.bultos_rechazo_parcial || 0)}</div></div>
-      <div class="kpi ora"><div class="kpi-lbl">Bultos rechazo completo</div><div class="kpi-val ora">${fmt1(tot.bultos_rechazo_total || 0)}</div></div>
-      <div class="kpi blu"><div class="kpi-lbl">PDV rechazados</div><div class="kpi-val blu">${fmtN(tot.pedidos_rechazo || 0)}</div></div>
-      <div class="kpi pur"><div class="kpi-lbl">RMCYO HL</div><div class="kpi-val pur">${fmtN(Math.round(tot.rmcyo_hl || 0))}</div></div>
-      <div class="kpi red"><div class="kpi-lbl">RMCYO HL rechazados</div><div class="kpi-val red">${fmt1(tot.rmcyo_rechazo_hl || 0)}</div></div>
-      <div class="kpi red"><div class="kpi-lbl">% RMCYO rechazo HL</div><div class="kpi-val red">${fmtPct1(tot.rmcyo_pct_rechazo_hl || 0)}</div></div>
-      <div class="kpi ora"><div class="kpi-lbl">Peor mes</div><div class="kpi-val ora" style="font-size:18px">${tot.peor_mes || '?'} ${fmtPct(tot.peor_pct_rechazo_hl || 0)}</div></div>
-      <div class="kpi blu"><div class="kpi-lbl">Mejor mes</div><div class="kpi-val blu" style="font-size:18px">${tot.mejor_mes || '?'} ${fmtPct(tot.mejor_pct_rechazo_hl || 0)}</div></div>
-    `;
+    document.getElementById('analisisHlKpis').innerHTML = RechazosUI.render(tot.rechazos_desglose);
 
     const maxHl = Math.max(...meses.map(x => x.hl_total || 0), 1);
     const maxBultos = Math.max(...meses.map(x => x.bultos_total || 0), 1);
@@ -2846,9 +2810,9 @@ async function loadAnalisisHl() {
     document.getElementById('analisisHlChart').innerHTML = chart;
 
     let table = `<table class="rtbl"><thead><tr>
-      <th>Mes</th><th>HL desp.</th><th>Total HL rechazados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th><th>% rechazo HL</th>
-      <th>Bultos desp.</th><th>Total bultos rechazados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>% rechazo bultos</th>
-      <th>RMCYO HL</th><th>RMCYO HL rechazados</th><th>PDV rechazados</th><th>Salidas</th><th>Días</th>
+      <th>Mes</th><th>HL desp.</th><th>HL rechazados combinados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th><th>% rechazo HL combinado</th>
+      <th>Bultos desp.</th><th>Bultos rechazados combinados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>% rechazo bultos combinado</th>
+      <th>RMCYO HL</th><th>RMCYO HL rechazados combinados</th><th>Clientes/día por tipo</th><th>Salidas</th><th>Días</th>
     </tr></thead><tbody>`;
     meses.forEach(x => {
       table += `<tr>
@@ -2865,7 +2829,7 @@ async function loadAnalisisHl() {
         <td style="font-family:var(--mono);color:${(x.pct_rechazo_bultos || 0) > 5 ? 'var(--red)' : 'var(--grn)'}">${fmtPct(x.pct_rechazo_bultos || 0)}</td>
         <td style="font-family:var(--mono)">${fmtN(Math.round(x.rmcyo_hl || 0))}</td>
         <td style="font-family:var(--mono);color:var(--red)">${fmtN(Math.round(x.rmcyo_rechazo_hl || 0))}</td>
-        <td style="font-family:var(--mono)">${fmtN(x.pedidos_rechazo || 0)}</td>
+        <td style="font-family:var(--mono)">${RechazosUI.countCell(x.rechazos_desglose, 'pedidos')}</td>
         <td style="font-family:var(--mono)">${fmtN(x.salidas || 0)}</td>
         <td style="font-family:var(--mono)">${fmtN(x.dias || 0)}</td>
       </tr>`;
@@ -2879,8 +2843,8 @@ async function loadAnalisisHl() {
       return;
     }
     let mot = `<table class="rtbl"><thead><tr>
-      <th>Sector</th><th>Motivo</th><th>Total bultos rechazados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>Total HL rechazados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th>
-      <th>PDV rechazados</th><th>Ocurrencias</th><th>% rechazo bultos</th><th>% rechazo HL</th><th>Meses</th>
+      <th>Sector</th><th>Motivo</th><th>Bultos rechazados combinados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>HL rechazados combinados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th>
+      <th>Clientes/día por tipo</th><th>Ocurrencias</th><th>% rechazo bultos combinado</th><th>% rechazo HL combinado</th><th>Meses</th>
     </tr></thead><tbody>`;
     motivos.forEach(x => {
       mot += `<tr>
@@ -2892,7 +2856,7 @@ async function loadAnalisisHl() {
         <td style="font-family:var(--mono);color:var(--red)">${fmtN(Math.round(x.hl_rechazo || 0))}</td>
         <td style="font-family:var(--mono);color:var(--acc)">${fmtN(Math.round(x.hl_rechazo_parcial || 0))}</td>
         <td style="font-family:var(--mono);color:var(--red)">${fmtN(Math.round(x.hl_rechazo_total || 0))}</td>
-        <td style="font-family:var(--mono)">${fmtN(x.pedidos_rechazo || 0)}</td>
+        <td style="font-family:var(--mono)">${RechazosUI.countCell(x.rechazos_desglose, 'pedidos')}</td>
         <td style="font-family:var(--mono)">${fmtN(x.ocurrencias || 0)}</td>
         <td style="font-family:var(--mono)">${fmtPct(x.pct_del_rechazo_bultos || 0)}</td>
         <td style="font-family:var(--mono)">${fmtPct(x.pct_del_rechazo_hl || 0)}</td>
@@ -2974,15 +2938,15 @@ async function exportRechazosMensual() {
 
 function renderRechazosPorCliente(rows) {
   if (!rows.length) return '<div class="empty"><div class="icon">📋</div>Sin rechazos por cliente para el periodo</div>';
-  let html = '<div style="overflow-x:auto"><table class="rtbl"><thead><tr><th>Cliente</th><th>Descripcion</th><th>Suc.</th><th>PDV</th><th>Bultos</th><th>HL</th><th>Pallets</th><th>Motivos</th></tr></thead><tbody>';
+  let html = '<div style="overflow-x:auto"><table class="rtbl"><thead><tr><th>Cliente</th><th>Descripcion</th><th>Suc.</th><th>Clientes/día por tipo</th><th>Bultos por tipo</th><th>HL por tipo</th><th>Pallets</th><th>Motivos</th></tr></thead><tbody>';
   rows.forEach(r => {
     html += `<tr>
       <td style="font-family:var(--mono);font-weight:700">${escHtml(r.cliente || '')}</td>
       <td>${escHtml(r.descripcion_cliente || '')}</td>
       <td>${escHtml(r.sucursal || '')}</td>
-      <td style="font-family:var(--mono);text-align:right">${fmtN(r.pedidos_rechazo || 0)}</td>
-      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${fmt1(r.bultos_rechazo || 0)}</td>
-      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${fmt1(r.hl_rechazo || 0)}</td>
+      <td style="font-family:var(--mono);text-align:right">${RechazosUI.countCell(r.rechazos_desglose, 'pedidos')}</td>
+      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${RechazosUI.countCell(r.rechazos_desglose, 'bultos')}</td>
+      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${RechazosUI.countCell(r.rechazos_desglose, 'hl')}</td>
       <td style="font-family:var(--mono);text-align:right">${fmt1(r.pallets_rechazo || 0)}</td>
       <td style="max-width:280px;white-space:normal">${escHtml(r.motivos || '')}</td>
     </tr>`;
@@ -2992,16 +2956,16 @@ function renderRechazosPorCliente(rows) {
 
 function renderRechazosPorMotivo(rows) {
   if (!rows.length) return '<div class="empty"><div class="icon">📋</div>Sin rechazos por motivo para el periodo</div>';
-  let html = '<div style="overflow-x:auto"><table class="rtbl"><thead><tr><th>Sector</th><th>Motivo</th><th>Clientes</th><th>PDV</th><th>Ocurr.</th><th>Bultos</th><th>HL</th><th>Pallets</th></tr></thead><tbody>';
+  let html = '<div style="overflow-x:auto"><table class="rtbl"><thead><tr><th>Sector</th><th>Motivo</th><th>Clientes</th><th>Clientes/día por tipo</th><th>Ocurr.</th><th>Bultos por tipo</th><th>HL por tipo</th><th>Pallets</th></tr></thead><tbody>';
   rows.forEach(r => {
     html += `<tr>
       <td>${escHtml(r.sector || 'Sin sector')}</td>
       <td style="max-width:260px;white-space:normal">${escHtml(r.motivo || 'Sin motivo')}</td>
       <td style="font-family:var(--mono);text-align:right">${fmtN(r.clientes_rechazo || 0)}</td>
-      <td style="font-family:var(--mono);text-align:right">${fmtN(r.pedidos_rechazo || 0)}</td>
+      <td style="font-family:var(--mono);text-align:right">${RechazosUI.countCell(r.rechazos_desglose, 'pedidos')}</td>
       <td style="font-family:var(--mono);text-align:right">${fmtN(r.ocurrencias || 0)}</td>
-      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${fmt1(r.bultos_rechazo || 0)}</td>
-      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${fmt1(r.hl_rechazo || 0)}</td>
+      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${RechazosUI.countCell(r.rechazos_desglose, 'bultos')}</td>
+      <td style="font-family:var(--mono);text-align:right;color:var(--red)">${RechazosUI.countCell(r.rechazos_desglose, 'hl')}</td>
       <td style="font-family:var(--mono);text-align:right">${fmt1(r.pallets_rechazo || 0)}</td>
     </tr>`;
   });
@@ -3009,22 +2973,31 @@ function renderRechazosPorMotivo(rows) {
 }
 
 async function loadRechazosRankings() {
+  const seq = loadRechazosRankings.seq = (loadRechazosRankings.seq || 0) + 1;
   initRechazosRankingFilters();
   load('rechazosPorCliente');
   load('rechazosPorMotivo');
+  load('rechazosRankingKpis');
   const desde = document.getElementById('rechazoRankingDesde')?.value || '';
   const hasta = document.getElementById('rechazoRankingHasta')?.value || '';
   const sucursal = document.getElementById('rechazoRankingSucursal')?.value || getSuc();
   const limit = document.getElementById('rechazoRankingLimit')?.value || '25';
   const qs = new URLSearchParams({ desde, hasta, sucursal, limit }).toString();
   try {
-    const [clientes, motivos] = await Promise.all([
+    const [clientes, motivos, resumen] = await Promise.all([
       api('/api/rechazos/por-cliente?' + qs),
       api('/api/rechazos/por-motivo?' + qs),
+      api('/api/rechazos/desglose?' + qs),
     ]);
+    if (seq !== loadRechazosRankings.seq) return;
+    document.getElementById('rechazosRankingKpis').innerHTML =
+      `<p class="rec-note">Período de rankings: ${escHtml(desde)} a ${escHtml(hasta)}</p>` +
+      RechazosUI.render(resumen.rechazos_desglose);
     document.getElementById('rechazosPorCliente').innerHTML = renderRechazosPorCliente(clientes.datos || []);
     document.getElementById('rechazosPorMotivo').innerHTML = renderRechazosPorMotivo(motivos.datos || []);
   } catch (e) {
+    if (seq !== loadRechazosRankings.seq) return;
+    errBox('rechazosRankingKpis', e.message);
     errBox('rechazosPorCliente', e.message);
     errBox('rechazosPorMotivo', e.message);
   }
@@ -3498,20 +3471,11 @@ async function loadDayDetail(fecha) {
         <div class="kpi pur"><div class="kpi-lbl">HL desp.</div><div class="kpi-val pur" style="font-size:18px">${fmtN(Math.round(di.hectolitros))}</div></div>
         <div class="kpi grn"><div class="kpi-lbl">PDV atendidos</div><div class="kpi-val grn" style="font-size:18px">${fmtN(di.pedidos || 0)}</div></div>
         <div class="kpi pur"><div class="kpi-lbl">Clientes &uacute;nicos</div><div class="kpi-val pur" style="font-size:18px">${fmtN(d?.clientes_unicos || di.clientes_unicos || 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">% rechazo PDV</div><div class="kpi-val red" style="font-size:18px">${fmtPct1(di.pct_rechazo_pedidos ?? 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">% rechazo bultos</div><div class="kpi-val red" style="font-size:18px">${fmtPct1(di.pct_rechazo_bultos ?? 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">% rechazo HL</div><div class="kpi-val red" style="font-size:18px">${fmtPct1(di.pct_rechazo_hl ?? 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">Total bultos rechazados</div><div class="kpi-val red" style="font-size:18px">${fmt1(di.rechazo_bultos || 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">Total HL rechazados</div><div class="kpi-val red" style="font-size:18px">${fmt1(di.rechazo_hl || 0)}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">PDV rechazados</div><div class="kpi-val red" style="font-size:18px">${fmtN(di.rechazo_pedidos || 0)}</div></div>
-        <div class="kpi ora"><div class="kpi-lbl">HL rechazo parcial</div><div class="kpi-val ora" style="font-size:18px">${fmt1(di.rechazo_hl_parcial || 0)}</div></div>
-        <div class="kpi ora"><div class="kpi-lbl">HL rechazo completo</div><div class="kpi-val ora" style="font-size:18px">${fmt1(di.rechazo_hl_total || 0)}</div></div>
-        <div class="kpi ora"><div class="kpi-lbl">Bultos rechazo parcial</div><div class="kpi-val ora" style="font-size:18px">${fmt1(di.rechazo_bultos_parcial || 0)}</div></div>
-        <div class="kpi ora"><div class="kpi-lbl">Bultos rechazo completo</div><div class="kpi-val ora" style="font-size:18px">${fmt1(di.rechazo_bultos_total || 0)}</div></div>
         <div class="kpi blu"><div class="kpi-lbl">RMCYO HL</div><div class="kpi-val blu" style="font-size:18px">${fmtN(Math.round(di.rmcyo_hl || 0))}</div></div>
-        <div class="kpi red"><div class="kpi-lbl">RMCYO HL rechazados</div><div class="kpi-val red" style="font-size:18px">${fmt1(di.rmcyo_rechazo_hl || 0)}</div></div>
       </div>`;
     }
+
+    html += RechazosUI.render(di.rechazos_desglose);
 
     if (disp.length) {
       html += `<div class="sec">Disponibilidad</div>`;
@@ -3586,7 +3550,7 @@ async function loadDayDetail(fecha) {
 
     if (d?.top_articulos?.length) {
       html += `<div class="sec">Top art&iacute;culos</div>
-        <table class="rtbl"><thead><tr><th>Art&iacute;culo</th><th>Bultos</th><th>HL</th><th>Bultos rechazados</th><th>HL rechazados</th><th>PDV rechazados</th></tr></thead><tbody>`;
+        <table class="rtbl"><thead><tr><th>Art&iacute;culo</th><th>Bultos</th><th>HL</th><th>Bultos rechazados</th><th>HL rechazados</th><th>PDV rechazados combinados</th></tr></thead><tbody>`;
       d.top_articulos.slice(0, 15).forEach(a => {
         html += `<tr>
           <td>${dayDetailText(a.descripcion_articulo, 'Sin dato')}</td>
@@ -3602,11 +3566,11 @@ async function loadDayDetail(fecha) {
 
     if (d?.rechazos?.length) {
       html += `<div class="sec">Motivos de rechazo</div>
-        <table class="rtbl"><thead><tr><th>Motivo</th><th>PDV rechazados</th><th>Total bultos rechazados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>Total HL rechazados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th></tr></thead><tbody>`;
+        <table class="rtbl"><thead><tr><th>Motivo</th><th>Clientes/día por tipo</th><th>Bultos rechazados combinados</th><th>Bultos rechazo parcial</th><th>Bultos rechazo completo</th><th>HL rechazados combinados</th><th>HL rechazo parcial</th><th>HL rechazo completo</th></tr></thead><tbody>`;
       d.rechazos.forEach(r => {
         html += `<tr>
-          <td>${r.motivo}</td>
-          <td style="font-family:var(--mono)">${r.pedidos || 0}</td>
+          <td>${dayDetailText(r.motivo, 'Sin motivo')}</td>
+          <td>${RechazosUI.countCell(r.rechazos_desglose, 'pedidos')}</td>
           <td style="font-family:var(--mono);color:var(--red)">${Math.round(r.bultos || 0)}</td>
           <td style="font-family:var(--mono);color:var(--acc)">${Math.round(r.bultos_parcial || 0)}</td>
           <td style="font-family:var(--mono);color:var(--red)">${Math.round(r.bultos_total || 0)}</td>
@@ -6884,9 +6848,9 @@ function renderComparativo(data) {
   const calCard = buildCard('📊 Calidad NDS', 'var(--grn)', [
     {label:'NDS %',get:d=>d?.nds,fmt:fP1,deltaFn:pp,inv:false,color:ndsColor,
       sumFn:arr=>{const v=arr.filter(d=>d?.nds!=null);return v.length?Math.round(_avg(v.map(d=>d.nds))*10)/10:null;}},
-    {label:'% Rec. HL',get:d=>d?.pct_rec_hl,fmt:fP2,deltaFn:pp,inv:true,color:recColor,
+    {label:'% Rec. HL combinado',get:d=>d?.pct_rec_hl,fmt:fP2,deltaFn:pp,inv:true,color:recColor,
       sumFn:arr=>{const v=arr.filter(d=>d?.pct_rec_hl!=null);return v.length?Math.round(_avg(v.map(d=>d.pct_rec_hl))*100)/100:null;}},
-    {label:'% Rec. PDV',get:d=>d?.pct_rec_pdv,fmt:fP1,deltaFn:pp,inv:true,color:recColor,
+    {label:'% Rec. PDV combinado',get:d=>d?.pct_rec_pdv,fmt:fP1,deltaFn:pp,inv:true,color:recColor,
       sumFn:arr=>{const v=arr.filter(d=>d?.pct_rec_pdv!=null);return v.length?Math.round(_avg(v.map(d=>d.pct_rec_pdv))*10)/10:null;}},
     {label:'Días pico',get:d=>d?.dias_pico,fmt:fInt,deltaFn:null,
       sumFn:arr=>_sum(arr.map(d=>d?.dias_pico||0))},

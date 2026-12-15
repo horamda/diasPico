@@ -53,6 +53,18 @@ def diario_resumen():
         return jsonify({'error': str(e)}), 500
 
 
+@bp.get('/desglose')
+def desglose():
+    try:
+        desde, hasta = _parse_rango()
+        return jsonify(rechazos_svc.get_desglose(
+            desde, hasta, request.args.get('sucursal', 'TODAS'), request.args.get('cliente')))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @bp.get('/diario/detalle')
 def diario_detalle():
     try:

@@ -298,6 +298,7 @@ def get_dashboard_kpis(empresa_id: str, sucursal_id: str) -> dict:
         "salidas": salidas,
         "bultos_por_sucursal": bultos_por_sucursal,
         "nds": nds,
+        "rechazos_desglose": kpis.get("rechazos_desglose"),
         "pct_rec_pdv": float(kpis.get("pct_rechazo_pedidos") or 0),
         "pct_rec_hl": float(kpis.get("pct_rechazo_hl") or 0),
         "dias_pico": dias_pico,

@@ -427,6 +427,8 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
   #tab-kpis .kpi-val{font-size:15px;}
 }
 </style>
+<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
+<script src="/static/rechazos_ui.js?v=20261215-1"></script>
 </head>
 <body>
 
@@ -938,13 +940,13 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
       <div id="rechazoExportMsg" role="status" style="font-size:12px"></div>
     </div>
     <div class="sec">Entrega y rechazos mes por mes</div>
-    <div class="kpi-grid" id="analisisHlKpis"><div class="loading"><div class="spinner"></div>Cargando…</div></div>
+    <div id="analisisHlKpis"><div class="loading"><div class="spinner"></div>Cargando…</div></div>
     <div class="box" style="margin-top:8px">
       <div class="hl-legend">
         <span><i class="dot" style="background:var(--grn)"></i>HL entregados</span>
-        <span><i class="dot" style="background:var(--red)"></i>HL rechazados</span>
+        <span><i class="dot" style="background:var(--red)"></i>HL rechazados combinados</span>
         <span><i class="dot" style="background:var(--blu)"></i>Bultos sin rechazo</span>
-        <span><i class="dot" style="background:var(--acc)"></i>Bultos rechazados</span>
+        <span><i class="dot" style="background:var(--acc)"></i>Bultos rechazados combinados</span>
       </div>
       <div id="analisisHlChart"><div class="loading"><div class="spinner"></div></div></div>
     </div>
@@ -979,6 +981,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
         <button class="btn primary" onclick="loadRechazosRankings()">Actualizar</button>
       </div>
     </div>
+    <div id="rechazosRankingKpis"></div>
     <div class="chart-grid" style="margin-top:8px">
       <div class="box">
         <div class="sec" style="margin-bottom:8px">Clientes con rechazos</div>
@@ -1237,7 +1240,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
           <div class="filter-field"><label>Nombre ajuste</label><input type="text" id="planEscNombre" value="Ajuste manual"></div>
           <div class="filter-field"><label>HL plan</label><input type="number" id="planEscHl" step="0.01"></div>
           <div class="filter-field"><label>Días pico</label><input type="number" id="planEscDiasPico" step="0.01"></div>
-          <div class="filter-field"><label>Rechazos %</label><input type="number" id="planEscRechazos" step="0.01"></div>
+          <div class="filter-field"><label>Rechazos combinados %</label><input type="number" id="planEscRechazos" step="0.01"></div>
           <div class="filter-field"><label>Salidas</label><input type="number" id="planEscSalidas" step="0.01"></div>
           <div class="filter-field"><label>PDV</label><input type="number" id="planEscPdv" step="0.01"></div>
           <div class="filter-field"><label>Camiones prom.</label><input type="number" id="planEscCamionesProm" step="0.01"></div>
@@ -2051,7 +2054,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
               <div><label style="font-size:10px;color:var(--muted)">Salidas real</label><input type="number" id="simlAvSalidas" min="0" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Camiones real</label><input type="number" id="simlAvCamiones" min="0" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Personas real</label><input type="number" id="simlAvPersonas" min="0" style="width:100%;margin-top:3px"></div>
-              <div><label style="font-size:10px;color:var(--muted)">Rechazos real (%)</label><input type="number" id="simlAvRechazos" min="0" step="0.01" style="width:100%;margin-top:3px"></div>
+              <div><label style="font-size:10px;color:var(--muted)">Rechazos combinados real (%)</label><input type="number" id="simlAvRechazos" min="0" step="0.01" style="width:100%;margin-top:3px"></div>
             </div>
             <button class="btn primary" onclick="registrarAvance()">Registrar avance</button>
             <div id="simlAvanceMsg" style="font-size:11px;min-height:16px;text-align:center"></div>
@@ -2083,7 +2086,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
               <div><label style="font-size:10px;color:var(--muted)">Salidas real</label><input type="number" id="simlCiSalidas" min="0" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Camiones real</label><input type="number" id="simlCiCamiones" min="0" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Personas real</label><input type="number" id="simlCiPersonas" min="0" style="width:100%;margin-top:3px"></div>
-              <div><label style="font-size:10px;color:var(--muted)">Rechazos real (%)</label><input type="number" id="simlCiRechazos" min="0" step="0.01" style="width:100%;margin-top:3px"></div>
+              <div><label style="font-size:10px;color:var(--muted)">Rechazos combinados real (%)</label><input type="number" id="simlCiRechazos" min="0" step="0.01" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Días pico real</label><input type="number" id="simlCiDiasPico" min="0" style="width:100%;margin-top:3px"></div>
               <div><label style="font-size:10px;color:var(--muted)">Ausentismo real (%)</label><input type="number" id="simlCiAusentismo" min="0" step="0.01" style="width:100%;margin-top:3px"></div>
             </div>
@@ -2152,7 +2155,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=20261214-rechazos-excel"></script>
+<script src="/static/app.js?v=20261215-rechazos-tipos"></script>
 <script src="/static/simulador_logistico.js?v=20260524-1"></script>
 
 </body>

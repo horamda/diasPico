@@ -13,7 +13,7 @@ from openpyxl.worksheet.page import PageMargins
 
 from app.database import pg_cursor
 from app.services import rechazos_svc as rec, sucursales_svc
-from app.services.pico_svc import V_RECHAZO_TOTAL_FLAG
+from app.services.rechazos_metricas import RECHAZO_TOTAL_FLAG as V_RECHAZO_TOTAL_FLAG
 
 
 MESES = ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',

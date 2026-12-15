@@ -440,6 +440,8 @@ body { display: flex; }
 @media (max-width: 600px) { .kpi-yoy-row { flex-wrap: wrap; row-gap: 1px; } .kpi-yoy-row span:last-child { margin-left: auto; } .yoy-chart { min-height: 200px; } }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='portal-home-accessibility.css') }}">
+<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
+<script src="/static/rechazos_ui.js?v=20261215-1"></script>
 </head>
 <body>
 
@@ -1023,6 +1025,7 @@ async function reloadKpis() {
   btn.classList.add('spin-anim');
   document.getElementById('kpiVol').innerHTML = '<div class="loading" style="grid-column:1/-1"><div class="spinner"></div></div>';
   document.getElementById('kpiCal').innerHTML = '<div class="loading" style="grid-column:1/-1"><div class="spinner"></div></div>';
+  if (document.getElementById('portalRechazos')) document.getElementById('portalRechazos').innerHTML = '';
   document.getElementById('alertsArea').innerHTML = '';
 
   const suc = document.getElementById('sucSelect').value;
@@ -1111,6 +1114,13 @@ function renderDashboard(d) {
   const dpLabel = d.dias_pico <= 3 ? 'Normal' : d.dias_pico <= 6 ? 'Moderado' : 'Alto';
   const ausLabel = d.pct_ausentismo == null ? 'sin dato' : d.pct_ausentismo < 5 ? 'Normal' : d.pct_ausentismo < 10 ? 'Moderado' : 'Alto';
 
+  let recPanel = document.getElementById('portalRechazos');
+  if (!recPanel) {
+    recPanel = document.createElement('div');
+    recPanel.id = 'portalRechazos';
+    document.getElementById('kpiCal').after(recPanel);
+  }
+  recPanel.innerHTML = RechazosUI.render(d.rechazos_desglose, ['hl', 'pedidos']);
   document.getElementById('kpiCal').innerHTML = `
     <div class="kpi-card ${ndsCls}">
       <div class="kpi-header">
@@ -1119,7 +1129,7 @@ function renderDashboard(d) {
       </div>
       <div class="kpi-val ${ndsCls}">${fmtP(d.nds)}</div>
       <div class="kpi-meta">
-        <span class="kpi-sub">Rec. HL ${fmtP(d.pct_rec_hl, 2)}</span>
+        <span class="kpi-sub">Rec. HL combinado ${fmtP(d.pct_rec_hl, 2)}</span>
       </div>
       ${progressBar(ndsPct)}
     </div>

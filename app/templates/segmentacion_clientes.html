@@ -1200,6 +1200,8 @@
       .top-actions .btn span { display: inline; }
     }
   </style>
+<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
+<script src="/static/rechazos_ui.js?v=20261215-1"></script>
 </head>
 <body>
   <div class="shell">
@@ -1999,8 +2001,8 @@
       "Precio/bulto": "Precio promedio por bulto. Formula: facturacion_total / bultos_totales.",
       "Cantidad": "Cantidad de PDV en la fila. En el detalle por cliente siempre vale 1.",
       "Rechazo": "Muestra rechazo por pedidos y, en la segunda linea, rechazo por HL.",
-      "Rechazo pedidos": "Pedidos con rechazo / pedidos totales * 100. Usa criterios de rechazo activos.",
-      "Rechazo HL": "HL rechazados / HL pedidos * 100. Es el indicador principal de rechazo para score operativo.",
+      "Rechazo pedidos": "Pedidos con rechazo completo o parcial / pedidos totales * 100. Usa motivos habilitados; combinado sin duplicar.",
+      "Rechazo HL": "HL de rechazos completos y parciales / HL pedidos * 100. Indicador combinado utilizado en el score operativo.",
       "HL rechazado": "Hectolitros rechazados con criterios validos de rechazo.",
       "RMD": "Indicador de servicio importado por cliente en escala decimal 1-5. Se usa en comparacion de clusters y aporta al score si esta cargado.",
       "RMD prom.": "Promedio RMD de los clientes filtrados con dato cargado. Escala 1-5, no porcentaje.",
@@ -4964,20 +4966,29 @@
     }
 
     async function openClient(clientId) {
+      const requestId = state.clientRequest = (state.clientRequest || 0) + 1;
       $("drawerTitle").textContent = clientId;
       $("drawerSub").textContent = "";
       $("drawerBody").innerHTML = `<div class="loading"><span></span></div>`;
       $("drawerOverlay").classList.add("open");
       $("clientDrawer").classList.add("open");
       try {
-        const [detailR, npsR] = await Promise.allSettled([
+        const period = state.params?.periodo || {};
+        const desde = dateInputValue(period.fecha_desde);
+        const hasta = dateInputValue(period.fecha_hasta);
+        const recQuery = new URLSearchParams({ desde, hasta, cliente: clientId });
+        const [detailR, npsR, recR] = await Promise.allSettled([
           api(`/api/segmentacion/cliente/${encodeURIComponent(clientId)}`),
-          api(`/api/segmentacion/cliente/${encodeURIComponent(clientId)}/nps?limit=200`)
+          api(`/api/segmentacion/cliente/${encodeURIComponent(clientId)}/nps?limit=200`),
+          desde && hasta ? api(`/api/rechazos/desglose?${recQuery}`) : Promise.resolve(null)
         ]);
+        if (requestId !== state.clientRequest) return;
         if (detailR.status !== "fulfilled") throw detailR.reason;
+        detailR.value.rechazos_desglose = recR.status === "fulfilled" ? recR.value?.rechazos_desglose : null;
+        detailR.value.rechazos_periodo = `${desde} / ${hasta}`;
         renderDrawer(detailR.value, npsR.status === "fulfilled" ? npsR.value : null);
       } catch (error) {
-        $("drawerBody").innerHTML = `<div class="error">${esc(error.message)}</div>`;
+        if (requestId === state.clientRequest) $("drawerBody").innerHTML = `<div class="error">${esc(error.message)}</div>`;
       }
     }
 
@@ -5113,9 +5124,9 @@
           ${metric("Autoelevador", hasAutoelevador(data) ? "Si" : "No", hasAutoelevador(data) ? "var(--green)" : "var(--muted)")}
           ${metric("Costo logistico", moneyCard(data.costo_logistico_total))}
           ${metric("Costo / venta", pctCard(data.ratio_costo_logistico_pct))}
-          ${metric("Rechazo pedidos", pctCard(data.pct_rechazo_pedidos))}
-          ${metric("Rechazo HL", pctCard(data.pct_rechazo_hl))}
-          ${metric("HL rechazado", numCard(data.hl_rechazado_ytd))}
+          ${metric("Rechazo pedidos combinado", pctCard(data.pct_rechazo_pedidos))}
+          ${metric("Rechazo HL combinado", pctCard(data.pct_rechazo_hl))}
+          ${metric("HL rechazado combinado", numCard(data.hl_rechazado_ytd))}
           ${metric("RMD", rmdText(data.rmd_valor), rmdColor(data.rmd_valor))}
           ${metric("OTIF", pctCard(data.otif_valor), Number(data.otif_valor || 0) >= 90 ? "var(--green)" : "var(--amber)")}
           ${metric("NPS", numCard(data.nps_valor), npsColor(data.nps_valor))}
@@ -5123,6 +5134,8 @@
         </div>
         <div class="note"><strong>Plan de servicio</strong><br>${esc(data.plan_servicio || "-")}</div>
         <div class="note"><strong>Accion prioritaria</strong><br>${esc(data.accion_prioritaria || "-")}</div>
+        <p class="rec-note">Desglose de rechazos: ${esc(data.rechazos_periodo || 'Período no disponible')}. Los indicadores del score son combinados.</p>
+        ${RechazosUI.render(data.rechazos_desglose)}
         ${renderNpsDetail(npsData)}
       `;
       if (window.lucide) lucide.createIcons();
@@ -5133,6 +5146,7 @@
     }
 
     function closeDrawer() {
+      state.clientRequest = (state.clientRequest || 0) + 1;
       $("drawerOverlay").classList.remove("open");
       $("clientDrawer").classList.remove("open");
     }

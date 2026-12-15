@@ -149,6 +149,7 @@ Fuentes y alcance:
 | --- | --- |
 | GET | `/api/rechazos` |
 | GET | `/api/rechazos/mensual/export` |
+| GET | `/api/rechazos/desglose` |
 | PATCH | `/api/rechazos/<motivo_key>` |
 | POST | `/api/rechazos/sync` |
 | GET | `/api/rechazos/diario/resumen` |

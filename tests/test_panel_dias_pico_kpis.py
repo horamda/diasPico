@@ -39,10 +39,11 @@ def test_kpi_tab_render_agrupa_positivo_y_rechazo_por_unidad():
     assert "function kpiBand(" in js
     assert "function kpiGroup(" in js
     assert "Bultos rechazados" in js
-    assert "Bultos con rechazo parcial" in js
-    assert "HL con rechazo completo" in js
+    assert "RechazosUI.cards(d.rechazos_desglose, 'bultos')" in js
+    assert "RechazosUI.cards(d.rechazos_desglose, 'hl')" in js
+    assert "RechazosUI.cards(d.rechazos_desglose, 'pedidos')" in js
     assert "kpiBand('Positivos', 'good'" in js
-    assert "kpiBand('Rechazos', 'bad'" in js
+    assert "kpiBand('Rechazos por tipo', 'bad'" in js
     assert "spanAll = false" in js
     assert "span-all" in js
     assert "kpi-group-body" in js

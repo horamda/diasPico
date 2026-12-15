@@ -1,6 +1,7 @@
 from app.database import pg_conn, pg_cursor
 from app.services.articulos_svc import ensure_articulos_table
 from app.services.ventas_svc import ensure_ventas_detalle_table
+from app.services.rechazos_metricas import select_desglose, desglose, solo_rechazados
 
 _RECHAZOS_READY = False
 
@@ -30,9 +31,32 @@ NOT_REMITO = (
     f"AND {DOC_DETAIL} NOT LIKE 'remit%%' "
     f"AND {DOC_DETAIL} NOT LIKE 'comod%%'"
 )
-PEDIDO_KEY = "v.fecha::text || '|' || NULLIF(TRIM(v.cliente), '')"
+PEDIDO_KEY = ("v.fecha::text || '|' || COALESCE(NULLIF(TRIM(v.sucursal), ''), '1') "
+              "|| '|' || NULLIF(TRIM(v.cliente), '')")
 PALLETS_TOTAL_EXPR = "CASE WHEN COALESCE(a.bultos_por_pallet, 0) > 0 THEN COALESCE(v.bultos, 0) / a.bultos_por_pallet ELSE 0 END"
 PALLETS_RECHAZO_EXPR = "CASE WHEN COALESCE(a.bultos_por_pallet, 0) > 0 THEN COALESCE(v.bultos_rechazados, 0) / a.bultos_por_pallet ELSE 0 END"
+
+
+def get_desglose(desde, hasta, sucursal='TODAS', cliente=None):
+    if desde > hasta:
+        raise ValueError('desde no puede ser posterior a hasta')
+    ensure_table()
+    ensure_ventas_detalle_table()
+    ensure_articulos_table()
+    filtro_cliente = "AND NULLIF(TRIM(v.cliente),'') = %(cliente)s" if cliente else ''
+    with pg_cursor() as cur:
+        cur.execute(f"""
+            SELECT {select_desglose(IS_REC, PEDIDO_KEY)}
+            FROM ventas_detalle v
+            LEFT JOIN articulos a ON a.id_articulo=v.id_articulo
+            {REC_JOIN}
+            WHERE v.fecha BETWEEN %(desde)s AND %(hasta)s
+              {_suc_filter(sucursal)} {filtro_cliente}
+              AND {IS_MERCADERIA} AND {NOT_REMITO}
+        """, {'desde': desde, 'hasta': hasta, 'sucursal': sucursal, 'cliente': cliente})
+        result = desglose(dict(cur.fetchone() or {}))
+    return {'desde': desde.isoformat(), 'hasta': hasta.isoformat(), 'sucursal': sucursal,
+            'rechazos_desglose': result}
 
 
 def _suc_filter(sucursal: str) -> str:
@@ -220,6 +244,7 @@ def get_resumen_diario(desde, hasta, sucursal: str = 'TODAS') -> dict:
                 v.fecha::date AS fecha,
                 COALESCE(NULLIF(TRIM(v.sucursal), ''), '1') AS sucursal,
                 COUNT(DISTINCT {PEDIDO_KEY}) AS pedidos,
+                {select_desglose(IS_REC, PEDIDO_KEY)},
                 COUNT(DISTINCT CASE WHEN {IS_REC} THEN {PEDIDO_KEY} END) AS pedidos_rechazo,
                 SUM(COALESCE(v.bultos, 0)) AS bultos,
                 SUM(CASE WHEN {IS_REC} THEN COALESCE(v.bultos_rechazados, 0) ELSE 0 END) AS bultos_rechazo,
@@ -251,6 +276,7 @@ def get_resumen_diario(desde, hasta, sucursal: str = 'TODAS') -> dict:
         pallets_rechazo = float(r.get('pallets_rechazo') or 0)
         datos.append({
             'fecha': r['fecha'].isoformat(),
+            'rechazos_desglose': desglose(r),
             'sucursal': r.get('sucursal') or '',
             'pedidos': pedidos,
             'pedidos_rechazo': pedidos_rechazo,
@@ -284,6 +310,7 @@ def get_rechazos_por_cliente(desde, hasta, sucursal: str = 'TODAS', limit: int =
                 COALESCE(NULLIF(TRIM(MAX(v.descripcion_cliente)), ''), NULLIF(TRIM(MAX(v.descripcion_detallada_cliente)), ''), '') AS descripcion_cliente,
                 COALESCE(NULLIF(TRIM(v.sucursal), ''), '1') AS sucursal,
                 COUNT(DISTINCT CASE WHEN {IS_REC} THEN {PEDIDO_KEY} END) AS pedidos_rechazo,
+                {select_desglose(IS_REC, PEDIDO_KEY)},
                 COUNT(*) AS ocurrencias,
                 SUM(COALESCE(v.bultos_rechazados, 0)) AS bultos_rechazo,
                 SUM(COALESCE(v.unidad_medida_rechazado, 0)) AS hl_rechazo,
@@ -310,6 +337,7 @@ def get_rechazos_por_cliente(desde, hasta, sucursal: str = 'TODAS', limit: int =
         'descripcion_cliente': r.get('descripcion_cliente') or '',
         'sucursal': r.get('sucursal') or '',
         'pedidos_rechazo': int(r.get('pedidos_rechazo') or 0),
+        'rechazos_desglose': solo_rechazados(r),
         'ocurrencias': int(r.get('ocurrencias') or 0),
         'bultos_rechazo': _num(r.get('bultos_rechazo'), 2),
         'hl_rechazo': _num(r.get('hl_rechazo'), 4),
@@ -334,6 +362,7 @@ def get_rechazos_por_motivo(desde, hasta, sucursal: str = 'TODAS', limit: int = 
                 COALESCE(rz.sector, 'Sin sector') AS sector,
                 COALESCE(NULLIF(TRIM(v.motivo_rechazo), ''), 'Sin motivo') AS motivo,
                 COUNT(DISTINCT CASE WHEN {IS_REC} THEN {PEDIDO_KEY} END) AS pedidos_rechazo,
+                {select_desglose(IS_REC, PEDIDO_KEY)},
                 COUNT(DISTINCT NULLIF(TRIM(v.cliente), '')) AS clientes_rechazo,
                 COUNT(*) AS ocurrencias,
                 SUM(COALESCE(v.bultos_rechazados, 0)) AS bultos_rechazo,
@@ -359,6 +388,7 @@ def get_rechazos_por_motivo(desde, hasta, sucursal: str = 'TODAS', limit: int = 
         'sector': r.get('sector') or 'Sin sector',
         'motivo': r.get('motivo') or 'Sin motivo',
         'pedidos_rechazo': int(r.get('pedidos_rechazo') or 0),
+        'rechazos_desglose': solo_rechazados(r),
         'clientes_rechazo': int(r.get('clientes_rechazo') or 0),
         'ocurrencias': int(r.get('ocurrencias') or 0),
         'bultos_rechazo': _num(r.get('bultos_rechazo'), 2),
@@ -386,6 +416,7 @@ def get_detalle_diario(desde, hasta, sucursal: str = 'TODAS') -> dict:
                 COALESCE(rz.sector, 'Sin sector') AS sector,
                 COALESCE(NULLIF(TRIM(v.motivo_rechazo), ''), 'Sin motivo') AS motivo,
                 COUNT(DISTINCT CASE WHEN {IS_REC} THEN {PEDIDO_KEY} END) AS pedidos_rechazo,
+                {select_desglose(IS_REC, PEDIDO_KEY)},
                 COUNT(*) AS ocurrencias,
                 SUM(COALESCE(v.bultos_rechazados, 0)) AS bultos_rechazo,
                 SUM(COALESCE(v.unidad_medida_rechazado, 0)) AS hl_rechazo,
@@ -417,6 +448,7 @@ def get_detalle_diario(desde, hasta, sucursal: str = 'TODAS') -> dict:
         'sector': r.get('sector') or 'Sin sector',
         'motivo': r.get('motivo') or 'Sin motivo',
         'pedidos_rechazo': int(r.get('pedidos_rechazo') or 0),
+        'rechazos_desglose': solo_rechazados(r),
         'ocurrencias': int(r.get('ocurrencias') or 0),
         'bultos_rechazo': _num(r.get('bultos_rechazo'), 2),
         'hl_rechazo': _num(r.get('hl_rechazo'), 4),

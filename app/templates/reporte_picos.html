@@ -219,6 +219,8 @@
   #slide { margin: 0; box-shadow: none; }
 }
 </style>
+<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
+<script src="/static/rechazos_ui.js?v=20261215-1"></script>
 </head>
 <body>
 
@@ -258,6 +260,8 @@
   <div class="loading">Seleccioná mes y presioná Generar</div>
 </div>
 
+<div id="reporteRechazos" style="max-width:1180px;margin:20px auto"></div>
+<style>@media print{#reporteRechazos{break-before:page}}</style>
 <script>
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const DC    = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -362,6 +366,7 @@ async function cargarSucursales() {
 }
 
 async function cargarReporte() {
+  document.getElementById('reporteRechazos').innerHTML = '';
   const suc     = document.getElementById('rptSuc')?.value     || 'TODAS';
   const mes     = document.getElementById('rptMes')?.value     || '';
   const umbral  = document.getElementById('rptUmbral')?.value  || '1.20';
@@ -477,8 +482,8 @@ function renderSlide(suc, mes, umbral, metrica, data) {
     { lbl: 'HL despachados', val: fmtN0(k.hectolitros), cls: 'blu', sub: '' },
     { lbl: 'PDV atendidos', val: fmtN(k.pedidos), cls: 'grn', sub: `${fmtN(k.clientes)} PDV únicos` },
     { lbl: 'Salidas únicas', val: fmtN(k.camiones), cls: 'grn', sub: '' },
-    { lbl: '% Rechazo bultos', val: fmtPct(k.pct_rechazo_bultos), cls: (k.pct_rechazo_bultos ?? 0) > 3 ? 'red' : 'grn', sub: `${fmtN0(k.rechazo_bultos)} blt rechazados` },
-    { lbl: '% Rechazo HL', val: fmtPct(k.pct_rechazo_hl), cls: (k.pct_rechazo_hl ?? 0) > 3 ? 'red' : 'grn', sub: `${fmt1(k.rechazo_hl)} HL rechazados` },
+    { lbl: '% Rechazo bultos combinado', val: fmtPct(k.pct_rechazo_bultos), cls: (k.pct_rechazo_bultos ?? 0) > 3 ? 'red' : 'grn', sub: `${fmtN0(k.rechazo_bultos)} blt rechazados` },
+    { lbl: '% Rechazo HL combinado', val: fmtPct(k.pct_rechazo_hl), cls: (k.pct_rechazo_hl ?? 0) > 3 ? 'red' : 'grn', sub: `${fmt1(k.rechazo_hl)} HL rechazados` },
     { lbl: 'Pallets', val: fmtN0(k.pallets), cls: 'blu', sub: '' },
   ];
 
@@ -486,6 +491,7 @@ function renderSlide(suc, mes, umbral, metrica, data) {
   const metricTotalLbl = { bultos:'Bultos desp.', hectolitros:'HL desp.', pedidos:'PDV atend.', pallets:'Pallets' }[metrica] || mLbl;
   const metricTotalVal = { bultos: k.bultos, hectolitros: k.hectolitros, pedidos: k.pedidos, pallets: k.pallets }[metrica] ?? 0;
 
+  document.getElementById('reporteRechazos').innerHTML = RechazosUI.render(k.rechazos_desglose);
   document.getElementById('slide').innerHTML = `
     <div class="sl-top">
       <div class="ttl">Días Pico — <em>${mesNom} ${anio}</em></div>
