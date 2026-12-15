@@ -13,16 +13,17 @@ from openpyxl.worksheet.page import PageMargins
 
 from app.database import pg_cursor
 from app.services import rechazos_svc as rec, sucursales_svc
-from app.services.rechazos_metricas import RECHAZO_TOTAL_FLAG as V_RECHAZO_TOTAL_FLAG
+from app.services.rechazos_metricas import RECHAZO_TOTAL_FLAG as V_RECHAZO_TOTAL_FLAG, COMPROBANTE_KEY, DOCUMENTO_VALIDO
 
 
 MESES = ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
          'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre')
 METRICAS = (
     ('hl', 'Hectolitros', '#,##0.000'),
-    ('pedidos', 'Pedidos (cliente/día)', '#,##0'),
+    ('pedidos', 'Clientes/día', '#,##0'),
     ('importe', 'Importe neto', '"$" #,##0.00'),
     ('bultos', 'Bultos', '#,##0.00'),
+    ('comprobantes', 'Comprobantes distintos por sucursal', '#,##0'),
 )
 
 
@@ -61,6 +62,8 @@ def get_datos(mes, sucursal='TODAS'):
             WITH base AS (
                 SELECT v.*, COALESCE(NULLIF(TRIM(v.sucursal),''),'1') AS suc,
                        {rec.PEDIDO_KEY} AS pedido_key,
+                       {COMPROBANTE_KEY} AS comprobante_key,
+                       NOT {DOCUMENTO_VALIDO} AS sin_identidad,
                        {fisico} AS fisico, {rec.IS_REC} AS computable,
                        {V_RECHAZO_TOTAL_FLAG} AS completo
                 FROM ventas_detalle v
@@ -77,6 +80,10 @@ def get_datos(mes, sucursal='TODAS'):
             SELECT fecha, suc AS sucursal, alcance, COUNT(*) AS lineas,
                    COUNT(DISTINCT pedido_key) AS pedidos,
                    COUNT(DISTINCT CASE WHEN computa AND completo THEN pedido_key END) AS pedidos_completo,
+                   COUNT(DISTINCT comprobante_key) AS comprobantes,
+                   COUNT(DISTINCT CASE WHEN computa AND completo THEN comprobante_key END) AS comprobantes_completo,
+                   COUNT(DISTINCT CASE WHEN computa AND completo IS NULL THEN comprobante_key END) AS comprobantes_revision,
+                   COUNT(*) FILTER (WHERE sin_identidad) AS lineas_sin_comprobante,
                    COUNT(*) FILTER (WHERE importe_neto IS NULL) AS importes_faltantes,
                    COUNT(*) FILTER (WHERE computa AND completo AND importe_neto_rechazado IS NULL) AS rechazos_importe_faltantes,
                    {', '.join(sumas)}
@@ -150,12 +157,12 @@ def build_workbook(data):
         detail = wb.create_sheet('Detalle' + suffix)
         titulo = f"{periodo} — {suc['nombre']} ({suc['id']})"
         _texto(main, 1, 'EVOLUCIÓN DE RECHAZOS — ' + titulo, fill='BFD8CC')
-        _texto(main, 2, 'Sólo rechazos completos de motivos computables. Pedidos = clientes distintos por día.')
-        _texto(main, 3, 'La marca completo corresponde a cada línea; no implica rechazo de toda la compra del cliente.')
+        _texto(main, 2, 'Sólo rechazos completos de motivos computables. Clientes contados por día y sucursal.')
+        _texto(main, 3, 'Clasificación única por comprobante y sucursal. Ver conteos de comprobantes en Detalle.')
         _texto(main, 4, 'Porcentajes mensuales sobre totales. Sin denominador, porcentaje vacío. Ver hoja Detalle.')
         _texto(detail, 1, 'DETALLE DE RECHAZOS COMPLETOS — ' + titulo, last=4, fill='BFD8CC')
         _texto(detail, 2, 'Fuente: ventas_detalle, artículos y configuración actual de motivos. Mercadería; sin remitos/comodatos.', last=4)
-        _texto(detail, 3, 'Sólo líneas con marca de rechazo completo. Clientes contados una vez por día y sucursal.', last=4)
+        _texto(detail, 3, 'Sólo comprobantes clasificados completos. Clientes/día y comprobantes se muestran por separado.', last=4)
         _texto(detail, 4, 'Los porcentajes usan el volumen, los clientes y el importe del período como base. Días sin registros: cero.', last=4)
         for ws in (main, detail):
             for r in range(1, 5):
@@ -196,17 +203,19 @@ def build_workbook(data):
                 header = total + 3
 
         issues = {k: sum(r.get(k, 0) for r in suc['datos'] if r['alcance'] == 'app')
-                  for k in ('importes_faltantes', 'rechazos_importe_faltantes')}
+                  for k in ('importes_faltantes', 'rechazos_importe_faltantes', 'comprobantes_revision', 'lineas_sin_comprobante')}
         _texto(detail, header, 'Calidad de datos (computables): ' +
                f"{issues['importes_faltantes']} importes netos faltantes; " +
-               f"{issues['rechazos_importe_faltantes']} importes de rechazo completo faltantes.", last=4)
+               f"{issues['rechazos_importe_faltantes']} importes de rechazo completo faltantes; " +
+               f"{issues['comprobantes_revision']} comprobantes en revisión (excluidos de completos); " +
+               f"{issues['lineas_sin_comprobante']} líneas sin identificación de comprobante.", last=4)
         detail.row_dimensions[header].height = 32
         if any(issues.values()):
-            _texto(main, 5, 'ATENCIÓN: hay datos faltantes; las sumas usan cero para importes vacíos. Ver Detalle.', fill='FFD6A0')
+            _texto(main, 5, 'ATENCIÓN: datos faltantes o comprobantes en revisión. Ver calidad de datos en Detalle.', fill='FFD6A0')
         elif not suc['datos']:
             _texto(main, 5, 'Sin registros para esta sucursal y mes.', fill='FFD6A0')
         main_headers = ['Fecha', 'Hectolitros', 'HL rechazo completo', '% HL rechazo completo',
-                        'Pedidos (cliente/día)', 'Pedidos con rechazo completo', '% pedidos rechazo completo',
+                        'Clientes/día', 'Clientes/día con rechazo completo', '% clientes/día rechazo completo',
                         'Importe neto', 'Importe neto rechazo completo', '% importe rechazo completo']
         for col, text in enumerate(main_headers, 1):
             main.cell(6, col, text)

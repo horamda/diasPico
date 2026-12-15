@@ -1,7 +1,7 @@
 from app.database import pg_conn, pg_cursor
 from app.services.articulos_svc import ensure_articulos_table
 from app.services.ventas_svc import ensure_ventas_detalle_table
-from app.services.rechazos_metricas import select_desglose, desglose, solo_rechazados
+from app.services.rechazos_metricas import select_desglose, desglose, solo_rechazados, DOCUMENTO_JOIN
 
 _RECHAZOS_READY = False
 
@@ -15,7 +15,7 @@ LEFT JOIN LATERAL (
     ORDER BY LENGTH(r.motivo_key) DESC
     LIMIT 1
 ) rz ON TRUE
-"""
+""" + DOCUMENTO_JOIN
 DOC_CODE = "LOWER(TRIM(COALESCE(v.documento, '')))"
 DOC_DETAIL = "LOWER(TRIM(COALESCE(v.detalle_documento, '')))"
 IS_REC = (

@@ -24,7 +24,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table, TableStyle
 
 from app.database import pg_cursor
-from app.services.rechazos_metricas import (RECHAZO_TOTAL_FLAG, select_desglose, desglose, sumar_desgloses, solo_rechazados)
+from app.services.rechazos_metricas import (RECHAZO_TOTAL_FLAG, DOCUMENTO_JOIN, select_desglose, desglose, sumar_desgloses, solo_rechazados)
 from app.services.articulos_svc import ensure_articulos_table
 from app.services.rechazos_svc import ensure_table as ensure_rechazos_table
 from app.services.rechazos_svc import PEDIDO_KEY as RECHAZO_PEDIDO_KEY
@@ -162,7 +162,7 @@ LEFT JOIN LATERAL (
     ORDER BY LENGTH(r.motivo_key) DESC
     LIMIT 1
 ) rz ON TRUE
-"""
+""" + DOCUMENTO_JOIN
 V_DOC_CODE = "LOWER(TRIM(COALESCE(v.documento, '')))"
 V_DOC_DETAIL = "LOWER(TRIM(COALESCE(v.detalle_documento, '')))"
 V_IS_REC = (

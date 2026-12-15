@@ -14,6 +14,7 @@ def sample(sid='2', nombre='Dolores'):
         'fecha': date(2026, 7, 1), 'alcance': 'app',
         'hl': 100, 'hl_completo': 4, 'hl_parcial': 2,
         'pedidos': 10, 'pedidos_completo': 3, 'pedidos_parcial': 2,
+        'comprobantes': 12, 'comprobantes_completo': 4,
         'pedidos_ambos': 4,  # Un cliente aparece en ambos grupos.
         'importe': 1000, 'importe_completo': 40, 'importe_parcial': 20,
         'bultos': 200, 'bultos_completo': 8, 'bultos_parcial': 4,
@@ -35,6 +36,7 @@ def test_both_sheets_use_only_complete_rejections():
     assert detail['C8'].value == 4  # HL completos
     assert main['F7'].value == "='Detalle'!C44"
     assert detail['C44'].value == 3
+    assert detail['C152'].value == 4  # comprobantes, separados de clientes/día
     assert detail.max_column == 4
     assert not any('parcial' in str(c.value).lower() or 'consolidado' in str(c.value).lower()
                    for sheet in wb for row in sheet for c in row)
@@ -44,7 +46,7 @@ def test_both_sheets_use_only_complete_rejections():
     assert main['F38'].value == '=SUM(F7:F37)'
     assert main['A37'].value.date() == date(2026, 7, 31)
     assert detail['B9'].value == 0  # Día sin registros
-    assert 'TODOS LOS MOTIVOS' in detail['A150'].value
+    assert 'TODOS LOS MOTIVOS' in detail['A186'].value
     assert main.freeze_panes == 'B7'
     assert main.auto_filter.ref == 'A6:J37'
 

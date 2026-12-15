@@ -1,6 +1,7 @@
 from threading import Lock
 
 from app.database import pg_conn
+from app.services.rechazos_metricas import DOCUMENTO_INDEX_SQL
 
 _VENTAS_DETALLE_READY = False
 _VENTAS_DETALLE_LOCK = Lock()
@@ -121,4 +122,5 @@ def ensure_ventas_detalle_table() -> None:
                                  unidad_medida_rechazado, bultos_rechazados, unidad_paquete, motivo_rechazo,
                                  rechazo_total, origen);
                 """)
+                cur.execute(DOCUMENTO_INDEX_SQL)
         _VENTAS_DETALLE_READY = True

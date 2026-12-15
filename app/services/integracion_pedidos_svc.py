@@ -5,6 +5,7 @@ import unicodedata
 
 from app.database import pg_cursor
 from app.services import rechazos_svc as rec
+from app.services.rechazos_metricas import RECHAZO_TOTAL_FLAG
 
 
 def _flag(value):
@@ -19,12 +20,15 @@ def _flag(value):
 
 def _clasificar(lineas):
     """No compara rechazado/venta: la semántica del denominador no está confirmada."""
-    flags = [_flag(line['rechazo_total']) for line in lineas]
+    flags = [line.get('comprobante_completo', _flag(line['rechazo_total'])) for line in lineas]
     campos = ('bultos_rechazados', 'hl_rechazados', 'up_rechazadas')
     rechazos = [any((line.get(k) or 0) > 0 for k in campos) for line in lineas]
     faltantes = any(any(line.get(k) is None for k in campos) for line in lineas)
     negativos = any(any((line.get(k) or 0) < 0 for k in ('bultos', 'hl', 'up') + campos) for line in lineas)
-    inconsistente = any(flag is True and not rechazo for flag, rechazo in zip(flags, rechazos))
+    inconsistente = (any(flag is True and not rechazo for flag, rechazo in zip(flags, rechazos))
+                    or (True in flags and False in flags)
+                    or any('comprobante_completo' in line and line['comprobante_completo'] is None
+                           for line in lineas if any((line.get(k) or 0) > 0 for k in campos)))
     if not lineas or negativos or inconsistente:
         return 'sin_determinar', faltantes, negativos, inconsistente
     if not any(rechazos):
@@ -89,6 +93,7 @@ def get_pedidos(*, desde, hasta, sucursal, limit, offset, empresa_id='1'):
                         'hl_rechazados', v.unidad_medida_rechazado,
                         'up_rechazadas', v.unidad_paquete_rechazado,
                         'rechazo_total', v.rechazo_total, 'motivo_rechazo', v.motivo_rechazo,
+                        'comprobante_completo', {RECHAZO_TOTAL_FLAG},
                         'rechazo_computable', {rec.IS_REC},
                         'motivo_clasificado', rz.tomar IS NOT NULL, 'sector', rz.sector,
                         'ruta_codigo', NULLIF(TRIM(v.ruta), ''), 'ruta', v.descripcion_ruta,

@@ -3,8 +3,8 @@
 ## Criterio común
 
 - **Total / completo**: rechazo físico, motivo habilitado (`tomar=true`) y marca
-  afirmativa de rechazo total en la línea.
-- **Parcial**: rechazo físico con motivo habilitado, sin marca afirmativa de total.
+  afirmativa en todas las líneas del comprobante. La identidad incluye empresa, sucursal, documento, letra, serie y número.
+- **Parcial**: rechazo físico con motivo habilitado, sin marca afirmativa de total en ninguna línea del comprobante.
   Se conserva la interpretación de marcas vacías/no afirmativas de la app.
 - **Combinado**: ambos tipos. Cantidades e importes se suman; clientes se cuentan
   sin duplicar por fecha y sucursal. `clientes_en_ambos` explica el solapamiento.
@@ -13,7 +13,10 @@
 - Bases: ventas, volumen y clientes/día del período. Porcentajes calculados sobre
   datos sin redondear; el redondeo a dos decimales sólo se aplica al resultado.
   Sin denominador se muestra **Sin base**, no un cero inventado.
-- La marca aplica a la línea; no acredita rechazo de toda la compra del cliente.
+- Las marcas se evalúan sobre todas las líneas del comprobante antes de filtrar artículos o motivos. Si son contradictorias, queda **en revisión**, fuera de completos y parciales. Combinado conserva su volumen y el aviso explica la diferencia.
+- Los comprobantes se cuentan por identidad y sucursal. Clientes/día sigue siendo una métrica separada: un cliente puede tener documentos completos y otros parciales.
+- Identidad incompleta: líneas en revisión, sin inventar un número de comprobante.
+- El Excel conserva clientes/día en la hoja principal y agrega un bloque de comprobantes en Detalle. En ambas hojas sólo se exportan completos; los casos en revisión se informan en calidad de datos.
 
 ## Pantallas revisadas
 
@@ -39,7 +42,7 @@ que sigue excluyendo parciales en ambas hojas.
 
 Acepta `cliente` opcional. Devuelve fechas, sucursal y `rechazos_desglose` con
 `base`, `completos`, `parciales`, `combinados` y `clientes_en_ambos`.
-Cada tipo contiene `bultos`, `hl`, `pedidos`, `importe` y sus `pct_*`.
+Cada tipo contiene `bultos`, `hl`, `pedidos` (clientes/día), `comprobantes`, `importe` y sus `pct_*`. `inconsistentes` expone los rechazos pendientes de revisión; `lineas_sin_comprobante` informa identidades incompletas.
 
 Calendario, KPIs, histórico y análisis incluyen el mismo objeto como campo
 aditivo. RMCYO tiene bases propias. Los rankings incluyen cantidades por tipo
@@ -49,14 +52,15 @@ cliente/día incluye sucursal para evitar colisiones en la opción Todas.
 
 ## Referencia verificada
 
-Noviembre 2026, Casa Central:
+Noviembre 2026, Casa Central, luego de actualizar el maestro de artículos y recargar el archivo el 15/12/2026:
 
 | Métrica | Completos | Parciales | Combinados |
 |---|---:|---:|---:|
-| Clientes/día | 63 | 190 | 253 |
-| HL | 29,168 | 30,677 | 59,845 |
-| Bultos | 316,42 | 328,08 | 644,50 |
-| % clientes/día | 1,90 | 5,74 | 7,65 |
+| Comprobantes | 68 | 205 | 273 |
+| Clientes/día | 66 | 198 | 264 |
+| HL | 40,802 | 31,240 | 72,042 |
+| Bultos | 419,17 | 334,58 | 753,75 |
 
-Sin solapamiento de clientes/día entre tipos en ese mes/sucursal. Otros períodos
-sí pueden tenerlo; los conteos parciales nunca se obtienen por resta.
+Sin comprobantes en revisión en ese mes/sucursal. El conteo de comprobantes de
+la web mantiene mercadería y motivos habilitados; no equivale a los pedidos
+internos del sistema de origen, cuyo identificador no está en el archivo BASE.

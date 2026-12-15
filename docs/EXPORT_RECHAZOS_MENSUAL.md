@@ -14,20 +14,24 @@ La opción Todas genera un par de hojas por sucursal, con nombre e identificador
 **Rechazos completos**: fechas del mes, HL, clientes/día e importe neto, cantidades
 rechazadas completas y sus porcentajes. Usa únicamente motivos computables de la app.
 
-**Detalle**: bloques de HL, clientes/día, importes y bultos. Cada bloque muestra
+**Detalle**: bloques de HL, clientes/día, importes, bultos y comprobantes. Cada bloque muestra
 únicamente rechazos completos, con porcentajes diarios y mensuales. Incluye
 dos alcances claramente separados: motivos computables y todos los motivos para
 conciliación. Este último no modifica el criterio de la hoja principal.
 
-Ambos alcances usan mercadería y excluyen remitos/comodatos como la app. La marca
-`rechazo_total` se interpreta con la misma expresión del dashboard. Una línea
-completa no acredita que toda la compra del cliente/día haya sido rechazada.
+Ambos alcances usan mercadería y excluyen remitos/comodatos como la app.
+La clasificación es por comprobante completo, agrupando empresa, sucursal,
+documento, letra, serie y número antes de filtrar artículos y motivos.
+Todas sus líneas deben tener marca afirmativa para clasificarlo completo.
+Marcas contradictorias o identidad incompleta quedan en revisión y no se exportan
+como completos; se informa la incidencia en calidad de datos.
 
-Un pedido es un cliente distinto por fecha y sucursal. Los rechazos parciales no
-se suman ni se muestran en ninguna hoja. Un cliente con líneas completas y parciales
-cuenta una vez entre los completos; sólo sus líneas completas aportan cantidades
-rechazadas. Los denominadores conservan toda la operación del período. Los importes
-salen de los campos de origen, sin prorrateo.
+Clientes/día es una medida distinta del conteo de comprobantes. La principal
+conserva clientes/día y Detalle agrega un bloque específico de comprobantes.
+Un cliente puede tener varios comprobantes distintos en el día. Sólo los
+completos computables aportan cantidades e importes rechazados al Excel.
+Los denominadores conservan toda la operación del período.
+Los importes salen de los campos de origen, sin prorrateo.
 
 Las sumas usan precisión de origen y los porcentajes mensuales dividen totales,
 sin promediar porcentajes diarios. Sin denominador, el porcentaje queda vacío.

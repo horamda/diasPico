@@ -34,11 +34,12 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, 
 
 from app.database import pg_conn, pg_cursor
 from app.services import cache_svc
+from app.services.rechazos_metricas import DOCUMENTO_JOIN, RECHAZO_TOTAL_FLAG
 
 _TABLES_READY = False
 _TABLES_LOCK = Lock()
 _PLAN_SOURCE_CACHE: str | None = None
-_SCHEMA_VERSION = '20260603_segmentacion_rmd_escala_1_5'
+_SCHEMA_VERSION = '20261215_rechazos_por_comprobante'
 
 _DDL_SCHEMA_VERSION = """
 CREATE TABLE IF NOT EXISTS seg_schema_version (
@@ -486,7 +487,7 @@ _IPC_SEED_SOURCE = 'Datos Argentina / INDEC IPC nacional hasta abril 2026'
 # Se importan desde el archivo SQL de referencia en producción;
 # aquí se recrean en ensure_tables() para arranque automático.
 # ─────────────────────────────────────────────────────────────
-_VIEWS_SQL = r"""
+_VIEWS_SQL = fr"""
 DROP MATERIALIZED VIEW IF EXISTS mv_cliente_plan_servicio;
 
 -- vw_cliente_metricas ----------------------------------------
@@ -551,14 +552,13 @@ base AS (
                  OR COALESCE(v.unidad_medida_rechazado,0)>0
                  OR COALESCE(v.unidad_paquete_rechazado,0)>0)
                 THEN 1 ELSE 0 END AS es_rechazo,
-           CASE WHEN LOWER(TRIM(COALESCE(v.rechazo_total,''))) IN
-                     ('si','s','yes','y','true','1','x')
-                THEN TRUE ELSE FALSE END AS es_rechazo_total_flag,
+           {RECHAZO_TOTAL_FLAG} AS es_rechazo_total_flag,
            CASE WHEN LOWER(TRIM(COALESCE(v.descripcion_ruta,''))) LIKE '%temp%'
                   OR LOWER(TRIM(COALESCE(v.descripcion_detallada_ruta,''))) LIKE '%temp%'
                 THEN TRUE ELSE FALSE END AS es_ruta_temp_line,
            v.fecha::TEXT||'|'||NULLIF(TRIM(v.cliente),'') AS pedido_key
     FROM ventas_detalle v
+    {DOCUMENTO_JOIN}
     CROSS JOIN params p
     JOIN articulos a ON a.id_articulo=v.id_articulo
     LEFT JOIN LATERAL (
@@ -2257,7 +2257,7 @@ def _refresh_segmentacion_cache_legacy(ejecutado_por: str = 'sistema') -> dict:
             cur.execute("SELECT pg_advisory_xact_lock(2026052502)")
             cur.execute("TRUNCATE TABLE seg_cliente_dpo_cache")
             cur.execute("SET LOCAL statement_timeout = '90000ms'")
-            cur.execute("""
+            cur.execute(f"""
                 WITH params AS (
                     SELECT
                         sp.costo_entrega_hl,
@@ -2334,19 +2334,20 @@ def _refresh_segmentacion_cache_legacy(ejecutado_por: str = 'sistema') -> dict:
                                    AND (COALESCE(v.bultos_rechazados,0)>0
                                      OR COALESCE(v.unidad_medida_rechazado,0)>0
                                      OR COALESCE(v.unidad_paquete_rechazado,0)>0)
-                                   AND LOWER(TRIM(COALESCE(v.rechazo_total,''))) NOT IN ('si','s','yes','y','true','1','x')
+                                   AND NOT {RECHAZO_TOTAL_FLAG}
                                  THEN COALESCE(v.unidad_medida_rechazado,0) ELSE 0 END) AS hl_rechazado_parcial_ytd,
                         SUM(CASE WHEN COALESCE(rz.tomar,FALSE)
                                    AND (COALESCE(v.bultos_rechazados,0)>0
                                      OR COALESCE(v.unidad_medida_rechazado,0)>0
                                      OR COALESCE(v.unidad_paquete_rechazado,0)>0)
-                                   AND LOWER(TRIM(COALESCE(v.rechazo_total,''))) IN ('si','s','yes','y','true','1','x')
+                                   AND {RECHAZO_TOTAL_FLAG}
                                  THEN COALESCE(v.unidad_medida_rechazado,0) ELSE 0 END) AS hl_rechazado_total_ytd,
                         BOOL_OR(
                             LOWER(TRIM(COALESCE(v.descripcion_ruta,''))) LIKE '%temp%'
                             OR LOWER(TRIM(COALESCE(v.descripcion_detallada_ruta,''))) LIKE '%temp%'
                         ) AS es_ruta_temp
                     FROM ventas_detalle v
+    {DOCUMENTO_JOIN}
                     CROSS JOIN params p
                     JOIN articulos a ON a.id_articulo = v.id_articulo
                     LEFT JOIN LATERAL (
@@ -2709,7 +2710,7 @@ def _refresh_segmentacion_cache_legacy(ejecutado_por: str = 'sistema') -> dict:
                     accion_prioritaria,
                     alerta_operativa,
                     prioridad_gestion,
-                    '{}'::jsonb,
+                    '{{}}'::jsonb,
                     NOW()
                 FROM final_rows
             """)
@@ -3948,7 +3949,7 @@ def _compute_plan_servicio_light_rows_legacy() -> list[dict]:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("SET LOCAL statement_timeout = '90000ms'")
             cur.execute(
-                    """
+                    f"""
                     WITH params AS (
                         SELECT
                             sp.costo_entrega_hl,
@@ -4024,19 +4025,20 @@ def _compute_plan_servicio_light_rows_legacy() -> list[dict]:
                                        AND (COALESCE(v.bultos_rechazados,0)>0
                                          OR COALESCE(v.unidad_medida_rechazado,0)>0
                                          OR COALESCE(v.unidad_paquete_rechazado,0)>0)
-                                       AND LOWER(TRIM(COALESCE(v.rechazo_total,''))) NOT IN ('si','s','yes','y','true','1','x')
+                                       AND NOT {RECHAZO_TOTAL_FLAG}
                                      THEN COALESCE(v.unidad_medida_rechazado,0) ELSE 0 END) AS hl_rechazado_parcial_ytd,
                             SUM(CASE WHEN COALESCE(rz.tomar,FALSE)
                                        AND (COALESCE(v.bultos_rechazados,0)>0
                                          OR COALESCE(v.unidad_medida_rechazado,0)>0
                                          OR COALESCE(v.unidad_paquete_rechazado,0)>0)
-                                       AND LOWER(TRIM(COALESCE(v.rechazo_total,''))) IN ('si','s','yes','y','true','1','x')
+                                       AND {RECHAZO_TOTAL_FLAG}
                                      THEN COALESCE(v.unidad_medida_rechazado,0) ELSE 0 END) AS hl_rechazado_total_ytd,
                             BOOL_OR(
                                 LOWER(TRIM(COALESCE(v.descripcion_ruta,''))) LIKE '%%temp%%'
                                 OR LOWER(TRIM(COALESCE(v.descripcion_detallada_ruta,''))) LIKE '%%temp%%'
                             ) AS es_ruta_temp
                         FROM ventas_detalle v
+    {DOCUMENTO_JOIN}
                         CROSS JOIN params p
                         JOIN articulos a ON a.id_articulo = v.id_articulo
                         LEFT JOIN LATERAL (

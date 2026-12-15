@@ -24,6 +24,12 @@ assert.match(ui.render(null), /Sin base/);
 assert.doesNotMatch(ui.render(null), /NaN|undefined|>0</);
 assert.match(ui.note({ ...data, clientes_en_ambos: 1 }), /<b>1<\/b>/);
 assert.doesNotMatch(ui.countCell(data, 'pedidos'), /%/);
+const review = { ...data, inconsistentes: { comprobantes: 1, bultos: 4 }, lineas_sin_comprobante: 0 };
+assert.equal(ui.cards(review, 'bultos').length, 4);
+assert.match(ui.cards(review, 'bultos')[3], /En revisión/);
+assert.match(ui.note(review), /marcas contradictorias/);
+assert.match(ui.render(data), /Comprobantes/);
+assert.doesNotMatch(ui.note(data), /se clasifican por línea/);
 
 const app = fs.readFileSync('app/static/app.js', 'utf8');
 const container = { innerHTML: '', style: {}, getContext: () => ({}) };

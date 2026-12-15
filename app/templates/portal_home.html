@@ -440,8 +440,8 @@ body { display: flex; }
 @media (max-width: 600px) { .kpi-yoy-row { flex-wrap: wrap; row-gap: 1px; } .kpi-yoy-row span:last-child { margin-left: auto; } .yoy-chart { min-height: 200px; } }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='portal-home-accessibility.css') }}">
-<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
-<script src="/static/rechazos_ui.js?v=20261215-1"></script>
+<link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-docs">
+<script src="/static/rechazos_ui.js?v=20261215-docs"></script>
 </head>
 <body>
 
@@ -1120,7 +1120,7 @@ function renderDashboard(d) {
     recPanel.id = 'portalRechazos';
     document.getElementById('kpiCal').after(recPanel);
   }
-  recPanel.innerHTML = RechazosUI.render(d.rechazos_desglose, ['hl', 'pedidos']);
+  recPanel.innerHTML = RechazosUI.render(d.rechazos_desglose, ['hl', 'comprobantes', 'pedidos']);
   document.getElementById('kpiCal').innerHTML = `
     <div class="kpi-card ${ndsCls}">
       <div class="kpi-header">

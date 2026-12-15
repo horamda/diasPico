@@ -21,7 +21,7 @@ def linea(rechazo=0, total='NO', **kwargs):
     ([linea()], 'sin_rechazo_registrado'),
     ([linea(2)], 'parcial'),
     ([linea(2, 'Sí'), linea(4, 'SI')], 'total'),
-    ([linea(2, 'SI'), linea()], 'parcial'),
+    ([linea(2, 'SI'), linea()], 'sin_determinar'),
     ([linea(2, '')], 'sin_determinar'),
     ([linea(0, 'SI')], 'sin_determinar'),
     ([linea(None)], 'sin_determinar'),
