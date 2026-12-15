@@ -29,43 +29,47 @@ def saved(sucursales, mes='2026-07'):
     return load_workbook(stream)
 
 
-def test_both_sheets_use_only_complete_rejections():
-    wb = saved([sample()])
-    main, detail = wb.worksheets[:2]
-    assert main['C7'].value == "='Detalle'!C8"
-    assert detail['C8'].value == 4  # HL completos
-    assert main['F7'].value == "='Detalle'!C44"
-    assert detail['C44'].value == 3
-    assert detail['C152'].value == 4  # comprobantes, separados de clientes/día
-    assert detail.max_column == 4
-    assert not any('parcial' in str(c.value).lower() or 'consolidado' in str(c.value).lower()
-                   for sheet in wb.worksheets[:2] for row in sheet for c in row)
-    assert main['I7'].value == "='Detalle'!C80"
-    assert detail['C80'].value == 40
+def test_logistics_sheets_separate_types_and_ignore_all_motives_rows():
+    branch = sample()
+    branch['datos'].append(dict(branch['datos'][0], alcance='todos', hl_completo=900, hl_parcial=800))
+    branch['acumulado_app'] = {'comprobantes': 11, 'comprobantes_completo': 3, 'comprobantes_parcial': 2}
+    wb = saved([branch])
+    main, partial = wb.worksheets[:2]
+    assert main['C7'].value == 4
+    assert partial['C7'].value == 2
+    assert main['F7'].value == 3 and partial['F7'].value == 2
+    assert main['I7'].value == 40 and partial['I7'].value == 20
+    assert main['L7'].value == 8 and partial['L7'].value == 4
+    assert main['O7'].value == 4
+    assert main['N38'].value == 11 and main['O38'].value == 3
+    assert partial['O38'].value == 2
     assert main['G38'].value == '=IF(E38=0,"",F38/E38)'
     assert main['F38'].value == '=SUM(F7:F37)'
     assert main['A37'].value.date() == date(2026, 7, 31)
-    assert detail['B9'].value == 0  # Día sin registros
-    assert 'TODOS LOS MOTIVOS' in detail['A186'].value
+    assert main['B8'].value == 0
     assert main.freeze_panes == 'B7'
-    assert main.auto_filter.ref == 'A6:J37'
+    assert main.auto_filter.ref == 'A6:P37'
 
 
-def test_partial_values_cannot_change_export():
+def test_partial_changes_only_affect_partial_logistics_sheet():
     branch = sample()
     original = saved([branch])
-    for key in ('hl_parcial', 'pedidos_parcial', 'pedidos_ambos', 'importe_parcial', 'bultos_parcial'):
+    for key in ('hl_parcial', 'pedidos_parcial', 'importe_parcial', 'bultos_parcial'):
         branch['datos'][0][key] = 999999
     changed = saved([branch])
-    for before, after in zip(original.worksheets[:2], changed.worksheets[:2]):
-        assert list(before.values) == list(after.values)
+    assert list(original.worksheets[0].values) == list(changed.worksheets[0].values)
+    assert changed.worksheets[1]['C7'].value == 999999
+    branch['datos'][0]['rechazos_importe_parcial_faltantes'] = 1
+    assert 'ATENCIÓN' in saved([branch]).worksheets[1]['A5'].value
 
 
 def test_all_branches_are_separate_and_names_are_safe():
-    wb = saved([sample('1', '=Casa/central[]'), sample()])
-    assert wb.sheetnames == ['Rechazos completos 1', 'Detalle 1', 'Acumulado todos 1', 'Rechazos completos 2', 'Detalle 2', 'Acumulado todos 2']
-    assert wb.worksheets[0]['C7'].value == "='Detalle 1'!C8"
-    assert wb.worksheets[3]['C7'].value == "='Detalle 2'!C8"
+    first = sample('1', '=Casa/central[]')
+    first['datos'][0]['hl_completo'] = 17
+    wb = saved([first, sample()])
+    assert wb.sheetnames == ['Completos logísticos 1', 'Parciales logísticos 1', 'Acumulado todos 1', 'Completos logísticos 2', 'Parciales logísticos 2', 'Acumulado todos 2']
+    assert wb.worksheets[0]['C7'].value == 17
+    assert wb.worksheets[3]['C7'].value == 4
     assert wb.worksheets[0]['A1'].data_type == 's'
 
 
@@ -93,7 +97,7 @@ def test_export_route_returns_excel_and_validation_errors(monkeypatch):
     response = app.test_client().get('/api/rechazos/mensual/export?mes=2026-07&sucursal=2')
     assert response.status_code == 200
     assert response.headers['Content-Disposition'].endswith('rechazos_2026-07_2.xlsx')
-    assert load_workbook(BytesIO(response.data)).sheetnames == ['Rechazos completos', 'Detalle', 'Acumulado todos']
+    assert load_workbook(BytesIO(response.data)).sheetnames == ['Completos logísticos', 'Parciales logísticos', 'Acumulado todos']
     def invalid(*args):
         raise ValueError('Sucursal desconocida')
     monkeypatch.setattr(svc, 'get_datos', invalid)

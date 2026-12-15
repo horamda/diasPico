@@ -1,4 +1,4 @@
-"""Exportación mensual: completos computables y detalle para conciliación."""
+"""Exportación mensual: completos y parciales logísticos; acumulado de todos los motivos."""
 
 import calendar
 import re
@@ -8,7 +8,6 @@ from io import BytesIO
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.pagebreak import Break
 from openpyxl.worksheet.page import PageMargins
 
 from app.database import pg_cursor
@@ -94,6 +93,7 @@ def get_datos(mes, sucursal='TODAS'):
                    COUNT(*) FILTER (WHERE sin_identidad) AS lineas_sin_comprobante,
                    COUNT(*) FILTER (WHERE importe_neto IS NULL) AS importes_faltantes,
                    COUNT(*) FILTER (WHERE computa AND completo AND importe_neto_rechazado IS NULL) AS rechazos_importe_faltantes,
+                   COUNT(*) FILTER (WHERE computa AND NOT completo AND importe_neto_rechazado IS NULL) AS rechazos_importe_parcial_faltantes,
                    COUNT(*) FILTER (WHERE computa AND completo IS NOT NULL AND importe_neto_rechazado IS NULL) AS rechazos_importe_acumulado_faltantes,
                    {', '.join(sumas)}
             FROM alcances
@@ -101,13 +101,14 @@ def get_datos(mes, sucursal='TODAS'):
             ORDER BY suc, alcance, fecha
         """, {'desde': inicio, 'hasta': fin, 'sucursal': sucursal})
         result = [dict(r) for r in cur.fetchall()]
-        acumulados = [r for r in result if r['fecha'] is None and r['alcance'] == 'todos']
+        acumulados = [r for r in result if r['fecha'] is None]
         rows = [r for r in result if r['fecha'] is not None]
     # Incluye sucursales históricas con datos aunque ya no figuren en el catálogo.
     ids = sorted(set(nombres) | {r['sucursal'] for r in rows}) if sucursal == 'TODAS' else [sucursal]
     return {'inicio': inicio, 'fin': fin, 'sucursales': [
         {'id': sid, 'nombre': nombres.get(sid, f'Sucursal {sid}'),
-         'acumulado_todos': next((r for r in acumulados if r['sucursal'] == sid), {}),
+         'acumulado_todos': next((r for r in acumulados if r['sucursal'] == sid and r['alcance'] == 'todos'), {}),
+         'acumulado_app': next((r for r in acumulados if r['sucursal'] == sid and r['alcance'] == 'app'), {}),
          'datos': [r for r in rows if r['sucursal'] == sid]} for sid in ids
     ]}
 
@@ -165,103 +166,68 @@ def build_workbook(data):
     if not data['sucursales']:
         raise ValueError('No hay sucursales para exportar')
     for index, suc in enumerate(data['sucursales'], 1):
-        # Nombres de hoja controlados: no dependen de texto libre del catálogo.
         suffix = '' if len(data['sucursales']) == 1 else f' {index}'
-        main = wb.create_sheet('Rechazos completos' + suffix)
-        detail = wb.create_sheet('Detalle' + suffix)
         titulo = f"{periodo} — {suc['nombre']} ({suc['id']})"
-        _texto(main, 1, 'EVOLUCIÓN DE RECHAZOS — ' + titulo, fill='BFD8CC')
-        _texto(main, 2, 'Sólo rechazos completos de motivos computables. Clientes contados por día y sucursal.')
-        _texto(main, 3, 'Clasificación única por comprobante y sucursal. Ver conteos de comprobantes en Detalle.')
-        _texto(main, 4, 'Porcentajes mensuales sobre totales. Sin denominador, porcentaje vacío. Ver hoja Detalle.')
-        _texto(detail, 1, 'DETALLE DE RECHAZOS COMPLETOS — ' + titulo, last=4, fill='BFD8CC')
-        _texto(detail, 2, 'Fuente: ventas_detalle, artículos y configuración actual de motivos. Mercadería; sin remitos/comodatos.', last=4)
-        _texto(detail, 3, 'Sólo comprobantes clasificados completos. Clientes/día y comprobantes se muestran por separado.', last=4)
-        _texto(detail, 4, 'Los porcentajes usan el volumen, los clientes y el importe del período como base. Días sin registros: cero.', last=4)
-        for ws in (main, detail):
-            for r in range(1, 5):
-                ws.row_dimensions[r].height = 30
-
-        lookup = {(r['alcance'], r['fecha']): r for r in suc['datos']}
-        refs = {}
-        header = 6
-        for scope, label in (('app', 'MOTIVOS COMPUTABLES — mismo criterio de la app'),
-                             ('todos', 'TODOS LOS MOTIVOS — incluye excluidos; sólo conciliación')):
-            for key, metric, fmt in METRICAS:
-                if header > 6:
-                    detail.row_breaks.append(Break(id=header - 1))
-                _texto(detail, header, f'{label} / {metric}', last=4, fill='BFD8CC')
-                detail.row_dimensions[header].height = 30
-                header += 1
-                headers = ['Fecha', metric, 'Rechazo completo', '% completo']
-                for col, text in enumerate(headers, 1):
-                    detail.cell(header, col, text)
-                first = header + 1
-                for day in range(1, fin.day + 1):
-                    row = header + day
-                    fecha = inicio.replace(day=day)
-                    values = lookup.get((scope, fecha), {})
-                    detail.cell(row, 1, fecha).number_format = 'dd/mm/yyyy'
-                    for col, field in ((2, key), (3, key + '_completo')):
-                        detail.cell(row, col, values.get(field) or 0).number_format = fmt
-                    _ratio(detail, row, 4, 'C', 'B')
-                    if scope == 'app':
-                        refs[key, day] = row
-                total = header + fin.day + 1
-                detail.cell(total, 1, 'TOTALES')
-                for col in (2, 3):
-                    letter = get_column_letter(col)
-                    detail.cell(total, col, f'=SUM({letter}{first}:{letter}{total-1})').number_format = fmt
-                _ratio(detail, total, 4, 'C', 'B')
-                _estilo_tabla(detail, header, total, 4)
-                header = total + 3
-
-        issues = {k: sum(r.get(k, 0) for r in suc['datos'] if r['alcance'] == 'app')
-                  for k in ('importes_faltantes', 'rechazos_importe_faltantes', 'comprobantes_revision', 'lineas_sin_comprobante')}
-        _texto(detail, header, 'Calidad de datos (computables): ' +
-               f"{issues['importes_faltantes']} importes netos faltantes; " +
-               f"{issues['rechazos_importe_faltantes']} importes de rechazo completo faltantes; " +
-               f"{issues['comprobantes_revision']} comprobantes en revisión (excluidos de completos); " +
-               f"{issues['lineas_sin_comprobante']} líneas sin identificación de comprobante.", last=4)
-        detail.row_dimensions[header].height = 32
-        if any(issues.values()):
-            _texto(main, 5, 'ATENCIÓN: datos faltantes o comprobantes en revisión. Ver calidad de datos en Detalle.', fill='FFD6A0')
-        elif not suc['datos']:
-            _texto(main, 5, 'Sin registros para esta sucursal y mes.', fill='FFD6A0')
-        main_headers = ['Fecha', 'Hectolitros', 'HL rechazo completo', '% HL rechazo completo',
-                        'Clientes/día', 'Clientes/día con rechazo completo', '% clientes/día rechazo completo',
-                        'Importe neto', 'Importe neto rechazo completo', '% importe rechazo completo']
-        for col, text in enumerate(main_headers, 1):
-            main.cell(6, col, text)
-        for day in range(1, fin.day + 1):
-            row = 6 + day
-            main.cell(row, 1, inicio.replace(day=day)).number_format = 'dd/mm/yyyy'
-            for (key, _, fmt), base_col in zip(METRICAS[:3], (2, 5, 8)):
-                source_row = refs[key, day]
-                for offset, source_col in ((0, 'B'), (1, 'C')):
-                    main.cell(row, base_col + offset, f"='{detail.title}'!{source_col}{source_row}").number_format = fmt
-                _ratio(main, row, base_col + 2, get_column_letter(base_col + 1), get_column_letter(base_col))
-        total = fin.day + 7
-        main.cell(total, 1, 'TOTALES')
-        for col in (2, 3, 5, 6, 8, 9):
-            letter = get_column_letter(col)
-            main.cell(total, col, f'=SUM({letter}7:{letter}{total-1})').number_format = main.cell(7, col).number_format
-        for target, numerator, denominator in ((4, 'C', 'B'), (7, 'F', 'E'), (10, 'I', 'H')):
-            _ratio(main, total, target, numerator, denominator)
-        _estilo_tabla(main, 6, total, 10)
-        _configurar(main, 10)
-        _configurar(detail, 4)
-        for col, width in (('A', 18), ('B', 32), ('C', 32), ('D', 24)):
-            detail.column_dimensions[col].width = width
-        main.column_dimensions['H'].width = 23
-        main.column_dimensions['I'].width = 23
-        main.print_title_rows = '1:6'
-        main.page_setup.fitToHeight = 1
-        main.auto_filter.ref = f'A6:J{total-1}'
-        detail.freeze_panes = 'B8'
+        _agregar_logisticos(wb, suc, inicio, fin, titulo, suffix, 'completo')
+        _agregar_logisticos(wb, suc, inicio, fin, titulo, suffix, 'parcial')
         _agregar_acumulado(wb, suc, titulo, suffix)
     wb.active = 0
     return wb
+
+
+def _agregar_logisticos(wb, suc, inicio, fin, titulo, suffix, tipo):
+    nombre = 'Completos' if tipo == 'completo' else 'Parciales'
+    ws = wb.create_sheet(nombre + ' logísticos' + suffix)
+    last = 1 + len(METRICAS) * 3
+    _texto(ws, 1, f'RECHAZOS {nombre.upper()} — MOTIVOS LOGÍSTICOS — {titulo}', last=last, fill='BFD8CC')
+    _texto(ws, 2, f'Sólo rechazos {nombre.lower()} con motivos habilitados para logística. Mercadería; sin remitos ni COMOD.', last=last)
+    _texto(ws, 3, 'Clasificación única por comprobante y sucursal. Clientes/día y comprobantes se cuentan por separado.', last=last)
+    _texto(ws, 4, 'Porcentajes mensuales sobre totales. Los comprobantes en revisión no se incluyen. El acumulado de todos los motivos está en la tercera hoja.', last=last)
+    rows = [r for r in suc['datos'] if r['alcance'] == 'app']
+    lookup = {r['fecha']: r for r in rows}
+    monthly = suc.get('acumulado_app') or {}
+    missing_import = 'rechazos_importe_faltantes' if tipo == 'completo' else 'rechazos_importe_parcial_faltantes'
+    issues = {key: sum(r.get(key, 0) for r in rows) for key in
+              ('importes_faltantes', missing_import, 'comprobantes_revision', 'lineas_sin_comprobante')}
+    if any(issues.values()):
+        _texto(ws, 5, f"ATENCIÓN: {issues['comprobantes_revision']} comprobantes en revisión; "
+               f"{issues['lineas_sin_comprobante']} líneas sin identificación; "
+               f"{issues['importes_faltantes']} importes base faltantes; {issues[missing_import]} importes de rechazo faltantes.", last=last, fill='FFD6A0')
+    elif not rows:
+        _texto(ws, 5, 'Sin registros para esta sucursal y mes.', last=last, fill='FFD6A0')
+    ws.cell(6, 1, 'Fecha')
+    total = fin.day + 7
+    for day in range(1, fin.day + 1):
+        ws.cell(day + 6, 1, inicio.replace(day=day)).number_format = 'dd/mm/yyyy'
+    ws.cell(total, 1, 'TOTALES')
+    for index, (key, label, fmt) in enumerate(METRICAS):
+        base_col = 2 + index * 3
+        rechazo_col = base_col + 1
+        ratio_col = base_col + 2
+        ws.cell(6, base_col, label + ' base')
+        ws.cell(6, rechazo_col, label + ' rechazo ' + tipo)
+        ws.cell(6, ratio_col, '% rechazo ' + tipo)
+        for day in range(1, fin.day + 1):
+            row = day + 6
+            values = lookup.get(inicio.replace(day=day), {})
+            ws.cell(row, base_col, values.get(key) or 0).number_format = fmt
+            ws.cell(row, rechazo_col, values.get(key + '_' + tipo) or 0).number_format = fmt
+            _ratio(ws, row, ratio_col, get_column_letter(rechazo_col), get_column_letter(base_col))
+        for col, field in ((base_col, key), (rechazo_col, key + '_' + tipo)):
+            letter = get_column_letter(col)
+            # Identidad documental no incluye fecha: el total mensual debe ser DISTINCT.
+            value = monthly[field] if key == 'comprobantes' and field in monthly else f'=SUM({letter}7:{letter}{total-1})'
+            ws.cell(total, col, value).number_format = fmt
+        _ratio(ws, total, ratio_col, get_column_letter(rechazo_col), get_column_letter(base_col))
+    _estilo_tabla(ws, 6, total, last)
+    _configurar(ws, last)
+    for row in range(1, 6):
+        ws.row_dimensions[row].height = 30
+    ws.column_dimensions['H'].width = 24
+    ws.column_dimensions['I'].width = 24
+    ws.print_title_rows = '1:6'
+    ws.page_setup.fitToHeight = 1
+    ws.auto_filter.ref = f'A6:{get_column_letter(last)}{total-1}'
 
 
 def _agregar_acumulado(wb, suc, titulo, suffix):

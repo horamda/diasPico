@@ -1,7 +1,7 @@
 # Excel mensual de rechazos
 
 En la pestaña **Rechazos**, seleccionar mes y sucursal en **Excel mensual de rechazos**.
-La opción Todas genera un par de hojas por sucursal, con nombre e identificador en el encabezado.
+La opción Todas genera tres hojas por sucursal, con nombre e identificador en el encabezado.
 
 `GET /api/rechazos/mensual/export?mes=2026-07&sucursal=2`
 
@@ -11,49 +11,36 @@ La opción Todas genera un par de hojas por sucursal, con nombre e identificador
 
 ## Contenido
 
-**Rechazos completos**: fechas del mes, HL, clientes/día e importe neto, cantidades
-rechazadas completas y sus porcentajes. Usa únicamente motivos computables de la app.
+Tres hojas por sucursal, respetando mes y sucursal:
 
-**Detalle**: bloques de HL, clientes/día, importes, bultos y comprobantes. Cada bloque muestra
-únicamente rechazos completos, con porcentajes diarios y mensuales. Incluye
-dos alcances claramente separados: motivos computables y todos los motivos para
-conciliación. Este último no modifica el criterio de la hoja principal.
+1. **Completos logísticos**: completos con motivos habilitados para logística.
+2. **Parciales logísticos**: parciales con los mismos motivos habilitados.
+3. **Acumulado todos**: completos + parciales sin filtrar motivos, habilitados y deshabilitados.
 
-Ambos alcances usan mercadería y excluyen remitos/comodatos como la app.
-La clasificación es por comprobante completo, agrupando empresa, sucursal,
-documento, letra, serie y número antes de filtrar artículos y motivos.
-Todas sus líneas deben tener marca afirmativa para clasificarlo completo.
-Marcas contradictorias o identidad incompleta quedan en revisión y no se exportan
-como completos; se informa la incidencia en calidad de datos.
+Las primeras dos hojas muestran todos los días del mes, base, rechazado y porcentaje
+para HL, clientes/día, importe neto, bultos y comprobantes. La tercera contiene un
+resumen mensual por tipo y el acumulado sin duplicar. Los comprobantes mensuales
+se cuentan distintos, no sumando los conteos diarios. Los porcentajes mensuales
+dividen totales. Excel recalcula las fórmulas al abrir.
 
-Clientes/día es una medida distinta del conteo de comprobantes. La principal
-conserva clientes/día y Detalle agrega un bloque específico de comprobantes.
-Un cliente puede tener varios comprobantes distintos en el día. Sólo los
-completos computables aportan cantidades e importes rechazados al Excel.
-Los denominadores conservan toda la operación del período.
-Los importes salen de los campos de origen, sin prorrateo.
+Todas mantienen mercadería y excluyen remitos/COMOD. La clasificación agrupa
+empresa, sucursal, documento, letra, serie y número antes de filtrar motivos y
+artículos. Todas las marcas afirmativas: completo; ninguna: parcial. Marcas
+contradictorias o identidad incompleta quedan en revisión, fuera de ambos tipos
+y del acumulado, con advertencias de calidad.
 
-Las sumas usan precisión de origen y los porcentajes mensuales dividen totales,
-sin promediar porcentajes diarios. Sin denominador, el porcentaje queda vacío.
-Se incluyen todos los días del mes; días sin registros aparecen en cero. Si todo
-el mes está vacío se informa en la principal. Los faltantes de importes
-se informan en Detalle y generan una advertencia en la principal.
+Clientes/día y comprobantes son medidas diferentes. Un cliente puede tener ambos
+tipos de comprobante: el acumulado cuenta la unión. Los denominadores conservan
+toda la operación; los importes provienen de origen, sin prorrateo. Se advierten
+faltantes. Los motivos corresponden a la configuración vigente.
 
-La clasificación de motivos es la configuración actual, no una foto histórica.
-El libro contiene fórmulas que Excel recalcula al abrir.
+Referencia noviembre 2026, Casa Central:
 
-## Acumulado de todos los motivos
-
-La tercera hoja **Acumulado todos** muestra el mes y la sucursal seleccionados,
-con base, completos, parciales, acumulado sin duplicar, porcentaje y casos en
-revisión. Incluye motivos habilitados y deshabilitados, mantiene mercadería y
-excluye remitos/COMOD. Los casos en revisión quedan separados del acumulado.
-Comprobantes y clientes/día se cuentan de forma distinta a nivel mensual; el
-acumulado de clientes no se obtiene sumando completos y parciales.
-Con Todas se genera una tercera hoja para cada sucursal.
-
-Referencia noviembre 2026, Casa Central: 1.480,99 bultos rechazados,
-129,451 HL, $23.222.088,70, 295 clientes/día y 308 comprobantes.
+| Hoja | HL rechazados | Bultos rechazados | Importe rechazado | Clientes/día | Comprobantes |
+|---|---:|---:|---:|---:|---:|
+| Completos logísticos | 40,802 | 419,17 | 8.628.011,91 | 66 | 68 |
+| Parciales logísticos | 31,240 | 334,58 | 4.944.377,22 | 198 | 205 |
+| Acumulado todos | 129,451 | 1.480,99 | 23.222.088,70 | 295 | 308 |
 
 ## Validación de referencia
 

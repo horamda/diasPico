@@ -16,7 +16,7 @@
 - Las marcas se evalúan sobre todas las líneas del comprobante antes de filtrar artículos o motivos. Si son contradictorias, queda **en revisión**, fuera de completos y parciales. Combinado conserva su volumen y el aviso explica la diferencia.
 - Los comprobantes se cuentan por identidad y sucursal. Clientes/día sigue siendo una métrica separada: un cliente puede tener documentos completos y otros parciales.
 - Identidad incompleta: líneas en revisión, sin inventar un número de comprobante.
-- El Excel conserva clientes/día en la hoja principal y agrega un bloque de comprobantes en Detalle. En ambas hojas sólo se exportan completos; los casos en revisión se informan en calidad de datos.
+- El Excel separa completos y parciales con motivos habilitados en dos hojas diarias; la tercera acumula ambos con todos los motivos. Clientes/día y comprobantes se cuentan por separado; casos en revisión quedan excluidos del acumulado.
 
 ## Pantallas revisadas
 
@@ -34,7 +34,7 @@
 
 NDS, objetivos y score mantienen el significado combinado. Las tarjetas completas
 usan el mismo criterio que la hoja principal del **Excel mensual de rechazos**,
-que excluye parciales en Principal y Detalle. La hoja adicional Acumulado todos incluye completos y parciales de todos los motivos.
+Completos logísticos. Parciales logísticos usa los mismos motivos habilitados. La hoja adicional Acumulado todos incluye completos y parciales de todos los motivos.
 
 ## API
 
