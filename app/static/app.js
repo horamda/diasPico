@@ -230,8 +230,8 @@ async function api(path, options = {}) {
   }
 }
 
-function load(id)       { document.getElementById(id).innerHTML = '<div class="loading"><div class="spinner"></div>Cargando...…</div>'; }
-function errBox(id, msg){ document.getElementById(id).innerHTML = `<div class="err-box">âš  ${msg}</div>`; }
+function load(id)       { PeriodosUI.clear(id); document.getElementById(id).innerHTML = '<div class="loading"><div class="spinner"></div>Cargando...…</div>'; }
+function errBox(id, msg){ PeriodosUI.clear(id); document.getElementById(id).innerHTML = `<div class="err-box">âš  ${msg}</div>`; }
 
 // ─── INIT ────────────────────────────────────────────────────
 function resizeDashboardVisuals() {
@@ -644,6 +644,7 @@ async function loadMes() {
       pfBox.style.display = 'none';
     }
 
+    PeriodosUI.set(['kpiGrid', 'tablaDias', 'rechazoPctCharts'], PeriodosUI.month(mes), suc, esProyeccion ? `Proyección con datos de ${MESES[vM]} ${anioAnt}` : 'Mes del calendario; datos disponibles');
     // KPIs y tabla de días
     renderKpiGrid((esProyeccion && kAnt) ? _kpiProyeccion(kAnt) : k);
     if (esProyeccion && kAnt) {
@@ -944,6 +945,7 @@ async function loadHistorico() {
     if (seq !== _loadHistSeq || suc !== getSuc() || nValue !== document.getElementById('selPeriodoHist').value || m !== document.getElementById('selMetrica').value || u !== document.getElementById('sliderUmbral').value) return;
     const meses = data.meses || [];
     const visibles = n > 0 && n < meses.length ? meses.slice(-n) : meses;
+    PeriodosUI.set(['barHistorico', 'tablaHistorico'], PeriodosUI.months(visibles), suc, 'Meses con datos; independiente del calendario lateral');
     if (!meses.length) {
       document.getElementById('barHistorico').innerHTML = '<div class="empty"><div class="icon">📊</div>Sin datos históricos</div>';
       document.getElementById('tablaHistorico').innerHTML = '<div class="empty"><div class="icon">📋</div>Sin datos para la tabla</div>';
@@ -1092,6 +1094,7 @@ async function loadHistoricoPicosAnual(seq, suc, metric, umbralValue, mesesBase 
       return;
     }
     cont.innerHTML = '<div class="chart-wrap" style="height:260px"><canvas id="histPicosChart"></canvas></div>';
+    PeriodosUI.set('picosAnualHistorico', PeriodosUI.months(meses), suc, 'Comparación anual');
     historicoPicosChart = renderHistoricoPicosAnualChart(meses);
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -1143,6 +1146,7 @@ async function loadHistoricoVolumenAnual(seq, suc, metric, umbralValue, mesesBas
       return;
     }
     cont.innerHTML = '<div class="chart-wrap" style="height:260px"><canvas id="histVolumenChart"></canvas></div>';
+    PeriodosUI.set('volumenAnualHistorico', PeriodosUI.months(meses), suc, 'Base consultada para comparar años');
     historicoVolumenChart = renderHistoricoVolumenAnualChart(comp, metric);
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -2052,6 +2056,9 @@ async function loadVentaDia() {
       meta.textContent = `Sucursal: ${filtros.sucursal_label || getSuc()} | Período: ${data.periodo || 'Todo el histórico'} | Comparativo ISO: ${comp.anio || filtros.anio || '?'} vs ${comp.anio_anterior || '?'} | Mapas de calor: ${heatmapPeriod} | Hectolitros, Salidas y Personas con el mismo filtro.`;
     }
 
+    PeriodosUI.set(['ventaDiaHectolitros', 'ventaDiaBultos', 'ventaDiaPallets', 'ventaDiaDistribucionHectolitros', 'ventaDiaDistribucionBultos', 'ventaDiaDistribucionPallets', 'ventaDiaInsights'], data.periodo, filtros.sucursal_label || getSuc());
+    PeriodosUI.set('ventaDiaComparativoKpis', `${comp.anio || filtros.anio} vs ${comp.anio_anterior}`, filtros.sucursal_label || getSuc(), 'Comparativo por semana ISO');
+    PeriodosUI.set(['ventaDiaHeatmapHectolitros', 'ventaDiaHeatmapSalidas', 'ventaDiaHeatmapPersonas'], heatmapPeriod, filtros.sucursal_label || getSuc(), 'Mapas de calor');
     const metricas = data.metricas || {};
     document.getElementById('ventaDiaHectolitros').innerHTML = renderVentaDiaTable('hectolitros', 'Hectolitros', metricas.hectolitros);
     document.getElementById('ventaDiaBultos').innerHTML = renderVentaDiaTable('bultos', 'Bultos', metricas.bultos);
@@ -2694,6 +2701,7 @@ async function loadExperienciaClientes() {
     if (seq !== _loadExpSeq || query !== experienciaQueryParams().toString()) return;
     experienciaData = data || {};
     syncExperienciaFilters(experienciaData);
+    PeriodosUI.set(['expKpis', 'expSemaforo', 'expLocalidadTable', 'expMap'], experienciaData.periodo?.label, experienciaData.filtros?.sucursal_label || getSuc());
     if (meta) {
       const r = experienciaData.resumen || {};
       const filtros = experienciaData.filtros || {};
@@ -2769,6 +2777,7 @@ async function loadAnalisisHl() {
 
     const meses = data.meses || [];
     const tot = data.totales || {};
+    PeriodosUI.set(['analisisHlKpis', 'analisisHlChart', 'analisisHlTabla', 'analisisHlMotivos'], data.desde && data.hasta ? PeriodosUI.range(data.desde, data.hasta) : PeriodosUI.months(meses), suc, `Acumulado de ${n} meses hasta el mes actual; incluye datos disponibles del mes en curso`);
     if (!meses.length) {
       document.getElementById('analisisHlKpis').innerHTML = '<div class="empty"><div class="icon">📊</div>Sin datos de rechazos</div>';
       document.getElementById('analisisHlChart').innerHTML = '';
@@ -2886,6 +2895,10 @@ function initRechazosRankingFilters() {
     exportSuc.value = getSuc();
     exportSuc.dataset.ready = '1';
   }
+  const updateExportPeriod = () => PeriodosUI.set('rechazoExportMsg', PeriodosUI.month(exportMes?.value), exportSuc?.value, 'Excel mensual: sólo rechazos completos');
+  if (exportMes) exportMes.onchange = updateExportPeriod;
+  if (exportSuc) exportSuc.onchange = updateExportPeriod;
+  updateExportPeriod();
   const suc = document.getElementById('rechazoRankingSucursal');
   const desde = document.getElementById('rechazoRankingDesde');
   const hasta = document.getElementById('rechazoRankingHasta');
@@ -2990,6 +3003,8 @@ async function loadRechazosRankings() {
       api('/api/rechazos/desglose?' + qs),
     ]);
     if (seq !== loadRechazosRankings.seq) return;
+    PeriodosUI.set('rechazosRankingKpis', PeriodosUI.range(desde, hasta), sucursal, 'Acumulado del rango de rankings');
+    PeriodosUI.set(['rechazosPorCliente', 'rechazosPorMotivo'], PeriodosUI.range(desde, hasta), sucursal, `Ranking: hasta ${limit} resultados`);
     document.getElementById('rechazosRankingKpis').innerHTML =
       `<p class="rec-note">Período de rankings: ${escHtml(desde)} a ${escHtml(hasta)}</p>` +
       RechazosUI.render(resumen.rechazos_desglose);
@@ -3145,6 +3160,7 @@ function renderDropsizeDiaria(data) {
 }
 
 function renderDropsizeMensual(data) {
+  PeriodosUI.set('dropChartMensual', PeriodosUI.months(data.meses), getDropSuc(), 'Evolución mensual; rango independiente de las fechas diarias');
   const meses = data.meses || [];
   dropMensualChart = renderDropChart('dropChartMensual', dropMensualChart, meses.map(x => x.mes?.slice(2)), [
     { label: 'Bultos/cliente', data: meses.map(x => x.dropsize_bultos), borderColor: '#f5a623', backgroundColor: 'rgba(245,166,35,.12)', tension: .25 },
@@ -3296,10 +3312,12 @@ async function loadDropsize() {
       api(`/api/dropsize/dias_pico?${dropsizeQuery({ metrica: document.getElementById('dropPicoMetrica').value })}`, { signal: _dropAbort.signal }),
     ]);
     if (seq !== _loadDropSeq) return;
+    PeriodosUI.set(['dropKpis', 'dropTabla', 'dropRanking', 'dropPicos'], PeriodosUI.range(resumen.fecha_desde, resumen.fecha_hasta), new URLSearchParams(q).get('sucursal'), 'Rango consultado');
     renderDropsizeKpis(resumen);
     renderDropsizeDiaria(diaria);
     renderDropsizeMensual(mensual);
     renderDropsizeRanking(ranking);
+    PeriodosUI.set('dropComparativo', PeriodosUI.range(comparativo.periodo_actual?.fecha_desde, comparativo.periodo_actual?.fecha_hasta), new URLSearchParams(q).get('sucursal'), `Comparado con ${PeriodosUI.range(comparativo.mes_anterior?.fecha_desde, comparativo.mes_anterior?.fecha_hasta)} y ${PeriodosUI.range(comparativo.anio_anterior?.fecha_desde, comparativo.anio_anterior?.fecha_hasta)}`);
     renderDropsizeComparativo(comparativo);
     renderDropsizePicos(picos);
   } catch (e) {
@@ -4242,6 +4260,7 @@ async function loadPlanificacion() {
 
 function renderPlanificacion(data) {
   const plan = data.plan;
+  if (plan) PeriodosUI.set(['planKpis', 'planResumenTabla', 'planDiasTabla', 'planCapacidadTabla'], PeriodosUI.month(`${plan.anio_plan}-${String(plan.mes_plan).padStart(2, '0')}`), plan.sucursal_id, `Plan y real del mes; año base ${plan.anio_base || 'no informado'}`);
   planActualId = plan.id || null;
   planEscenarioActivoId = data.escenario_activo?.id || data.plan_comparativo?.escenario_id || null;
   if (!plan) {
@@ -5644,6 +5663,7 @@ async function cargarPlanillaOperativa() {
     const resp = await fetch(`${API}/api/sync/operacion-camiones/mensual?empresa_id=1&sucursal_id=TODAS&anio=${anio}&mes=${mes}`);
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || resp.statusText);
+    PeriodosUI.set('planillaContenido', PeriodosUI.month(`${anio}-${String(mes).padStart(2, '0')}`), 'TODAS');
     _renderPlanilla(data.filas || [], parseInt(anio), parseInt(mes));
   } catch(e) {
     cont.innerHTML = `<div style="color:var(--red);padding:16px">⚠ ${esc(e.message)}</div>`;
@@ -6586,6 +6606,7 @@ function renderVentaAnual(data) {
   const uniLabel = data?.filtros?.unidad_negocio_label || selectedOptionText('ventaAnualUnidadNegocio', 'Todas las unidades de negocio');
   const periodoLabel = data?.periodo_label || '-';
   const baseLabel = data?.periodo_base_label || '-';
+  PeriodosUI.set(['ventaAnualTabla', 'ventaAnualKpis'], `${periodoLabel} vs ${baseLabel}`, sucLabel);
   const periodoTipo = data?.periodo_tipo || document.getElementById('ventaAnualPeriodo')?.value || 'anio';
   const actualKpiLabel = periodoTipo === 'anio' ? 'Año actual' : periodoTipo === 'mes' ? 'Mes actual' : 'Período actual';
   const baseKpiLabel = periodoTipo === 'anio' ? 'Año base' : periodoTipo === 'mes' ? 'Mes base' : 'Período base';
@@ -6709,6 +6730,7 @@ async function loadComparativo() {
       `/api/picos/comparativo-anual?sucursal=${_cmpSuc}&anio=${anio}&anio_base=${anioBase}`,
       { signal: _cmpAbort.signal, timeout: 90000 }
     );
+    PeriodosUI.set('tablaComparativo', `${data.anio} vs ${data.anio_base}`, _cmpSuc, 'Comparación anual por mes');
     renderComparativo(data);
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -6953,6 +6975,9 @@ async function loadDotacion() {
       `/api/picos/dotacion-diaria?sucursal_id=TODAS&fecha_ini=${fi}&fecha_fin=${ff}`,
       { signal: _dotAbort.signal, timeout: 60000 }
     );
+    PeriodosUI.set('dotCasaCentral', PeriodosUI.range(fi, ff), '1');
+    PeriodosUI.set('dotDolores', PeriodosUI.range(fi, ff), '2');
+    PeriodosUI.set('dotTotal', PeriodosUI.range(fi, ff), 'TODAS');
     renderDotacionPanel('dotCasaCentral', data.casa_central || [], 'Casa Central');
     renderDotacionPanel('dotDolores',     data.dolores      || [], 'Dolores');
     renderDotacionPanel('dotTotal',       data.total        || [], 'Total empresa', true);
@@ -7033,6 +7058,7 @@ async function loadCoberturaPicos() {
   cont.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
   try {
     const data = await api(`/api/picos/cobertura-dotacion?anio=${anio}&mes=${parseInt(mes)}&sucursal_id=${sucVal}`, { timeout: 90000 });
+    PeriodosUI.set('coberturaPicos', PeriodosUI.month(mesVal), sucVal, 'Mes propio de cobertura');
     renderCoberturaPicos(data);
   } catch (e) {
     cont.innerHTML = `<div style="color:var(--red);font-size:11px">${e.message}</div>`;
@@ -7117,6 +7143,7 @@ async function loadCalibres() {
       divEl.innerHTML = '<option value="">Todas las divisiones</option>'
         + data.divisiones.map(d => '<option value="' + escHtml(d) + '"' + (d === cur ? ' selected' : '') + '>' + escHtml(d) + '</option>').join('');
     }
+    PeriodosUI.set('calibresTabla', `Año ${anio}`, suc);
     renderCalibres(data, med);
   } catch(e) {
     cont.innerHTML = '<div style="color:var(--red);font-size:12px">' + e.message + '</div>';
@@ -7223,7 +7250,8 @@ function renderCeq(d) {
   const lbl = m => `${MES[parseInt(m.slice(5), 10) - 1]}-${m.slice(2, 4)}`;
   if (!d.sucursales.length) { cont.innerHTML = '<div style="font-size:12px">Sin datos para el periodo.</div>'; return; }
   const hoyKey = new Date().toISOString().slice(0, 7);
-  d = { ...d, meses: d.meses.filter(m => m <= hoyKey) }; // sin meses futuros
+  d = { ...d, meses: d.meses.filter(m => m <= hoyKey) };
+  PeriodosUI.set('ceqTabla', PeriodosUI.months(d.meses), 'TODAS', 'Cajas equivalentes por mes'); // sin meses futuros
   const varHtml = (v, prev) => {
     if (!prev || !v) return '';
     const p = (v / prev - 1) * 100;

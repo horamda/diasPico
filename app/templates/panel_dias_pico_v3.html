@@ -429,6 +429,8 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 </style>
 <link rel="stylesheet" href="/static/rechazos_ui.css?v=20261215-1">
 <script src="/static/rechazos_ui.js?v=20261215-1"></script>
+<link rel="stylesheet" href="/static/periodos_ui.css?v=20261215-1">
+<script src="/static/periodos_ui.js?v=20261215-1"></script>
 </head>
 <body>
 
@@ -542,6 +544,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
       <div class="tab" onclick="switchTab('ayuda',this)">Ayuda</div>
     </div>
     <div style="display:flex;gap:8px">
+      <label for="selPeriodoHist" style="font-size:12px">Histórico y rechazos acumulados:</label>
       <select id="selPeriodoHist" onchange="onPeriodoChange()">
         <option value="6">6 meses</option>
         <option value="12" selected>12 meses</option>
@@ -929,6 +932,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
   <!-- TAB ANALISIS RECHAZOS -->
   <div id="tab-analisis" style="display:none">
+    <p class="datos-periodo">Cada bloque tiene su propio período: Excel mensual, análisis acumulado y rankings por fechas. El calendario lateral no cambia el acumulado.</p>
     <div class="box" style="margin-bottom:12px">
       <div class="sec">Excel mensual de rechazos</div>
       <div class="filter-grid">
@@ -2155,7 +2159,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=20261215-rechazos-tipos"></script>
+<script src="/static/app.js?v=20261215-periodos"></script>
 <script src="/static/simulador_logistico.js?v=20260524-1"></script>
 
 </body>

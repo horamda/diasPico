@@ -3414,6 +3414,8 @@ def get_analisis_hl(sucursal: str, n_meses: int) -> dict:
 
     return {
         'sucursal': sucursal,
+        'desde': ini.isoformat(),
+        'hasta': fin.isoformat(),
         'meses': meses,
         'motivos': motivos,
         'totales': {
