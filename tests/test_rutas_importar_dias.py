@@ -17,6 +17,7 @@ def test_bees_free_flex_and_ignored_sunday():
     row = leer_csv(bees_content())[0]
     assert row['id'] == 123 and row['cliente'] == '123'
     assert row['dias'] == 'LUMIJUSA'
+    assert row['dias_flex'] == 'MISA'
     assert not row['error']
     row = leer_csv(bees_content('13692800000123;;NO;NO;NO;NO;NO;NO;FREE;WEEKLY\n'))[0]
     assert row['dias'] == '' and not row['error']
@@ -45,6 +46,42 @@ def test_bees_preview_and_confirmation(app):
         assert Session().get(ClienteEntrega, 123).dias == ''
         confirmar(result['token'], '1')
         assert Session().get(ClienteEntrega, 123).dias == 'LUMIJUSA'
+        assert Session().get(ClienteEntrega, 123).dias_flex == 'MISA'
+
+
+def test_flex_only_change_map_export_and_manual_removal(app):
+    from app.rutas.services import clientes_vista, filas_bees, actualizar_cliente
+    seed(app)
+    with app.app_context():
+        initial = preparar(bees_content(), 'bees.csv', '1')
+        confirmar(initial['token'], '1')
+        assert clientes_vista()[0]['df'] == 'MISA'
+        assert filas_bees()[0][4:11] == ['FREE', 'NO', 'FLEX', 'FREE', 'NO', 'FLEX', 'NO']
+        changed = bees_content().replace(b'FLEX', b'FREE')
+        result = preparar(changed, 'bees.csv', '1', 'reemplazar')
+        assert result['resumen']['reemplazar'] == 1
+        confirmar(result['token'], '1')
+        assert Session().get(ClienteEntrega, 123).dias_flex == ''
+        result = preparar(bees_content(), 'bees.csv', '1', 'reemplazar')
+        confirmar(result['token'], '1')
+        actualizar_cliente(123, {'dias': 'LUMI'}, '1')
+        assert Session().get(ClienteEntrega, 123).dias_flex == 'MI'
+
+
+def test_existing_database_adds_flex_without_changing_days(app):
+    from sqlalchemy import text
+    from app.rutas.db import create_all
+    seed(app)
+    with app.app_context():
+        engine = app.extensions['rutas_db']['engine']
+        Session().close()
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE rt_cliente_entrega SET dias = 'LUJU'"))
+            conn.execute(text('ALTER TABLE rt_cliente_entrega DROP COLUMN dias_flex'))
+        app.extensions['rutas_db']['ready'] = False
+        create_all()
+        with engine.connect() as conn:
+            assert tuple(conn.execute(text('SELECT dias, dias_flex FROM rt_cliente_entrega')).one()) == ('LUJU', '')
 
 
 def content(lines='123;1;;;1;;\n'):

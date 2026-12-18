@@ -103,6 +103,7 @@ class ClienteEntrega(Base):
     __tablename__ = "rt_cliente_entrega"
     id_cliente: Mapped[int] = mapped_column(ForeignKey("rt_cliente.id_cliente"), primary_key=True)
     dias: Mapped[str] = mapped_column(String(12), default="")
+    dias_flex: Mapped[str] = mapped_column(String(12), default="", server_default="")
     lat: Mapped[float | None] = mapped_column(Float)     # ubicación corregida (pisa la del ERP)
     lng: Mapped[float | None] = mapped_column(Float)
     nota: Mapped[str | None] = mapped_column(Text)

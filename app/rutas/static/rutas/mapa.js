@@ -271,7 +271,7 @@ function drawPoints(list) {
     const m = new Marca([c.lat,c.lng], {radius: sel?(modoPin?10:9):rad, weight: sel?3:(c.far||(S.ver==='loc'&&sd)?2.5:1),
       color: borde, fillColor: colorDe(c, sd), fillOpacity: c.an?.5:.92});
     const v = venta(c), vt = S.V ? `<br>${ESTADO[estadoDe(c)]}${v?` · ${num(v.compras)} compras · ${num(v.bultos_sem,1)} b/sem · ${num(v.hl_sem,2)} HL/sem · ${num(v.pallets_sem,2)} pallets/sem${v.bultos_sin_bxp ? '*' : ''}`:''}` : '';
-    m.bindTooltip(`<b>${c.id}</b> ${esc(c.n)}<br><i class="sw" style="background:${colorLoc(c.loc)}"></i>${esc(c.loc)} · entrega ${c.d || 'sin días'}${c.vis?` · visita ${c.vis}`:''}${c.an?' · inactivo':''}${vt}`,
+    m.bindTooltip(`<b>${c.id}</b> ${esc(c.n)}<br><i class="sw" style="background:${colorLoc(c.loc)}"></i>${esc(c.loc)} · entrega ${esc(c.d || 'sin días')}${c.df ? ' (FLEX: '+esc(c.df)+')' : ''}${c.vis?` · visita ${c.vis}`:''}${c.an?' · inactivo':''}${vt}`,
       modoPin ? {direction:'top', offset:[0, -(sel?10:rad) * (PIN_ALTO + 1)]} : {});
     m.on('click', () => select(c.id));
     ptLayer.addLayer(m);
@@ -985,7 +985,7 @@ function renderCard(){
   card.innerHTML=`<button class="x" aria-label="Cerrar ficha (Esc)">×</button>
     <div class="card-head"><span class="mono">#${c.id}</span><span class="loc-chip" style="--c:${colorLoc(c.loc)}">${esc(c.loc)}</span>${c.an?'<span class="pill">Inactivo</span>':''}${c.far?'<span class="pill warn">Ubicación a revisar</span>':''}</div>
     <h3>${esc(c.n)}</h3>
-    <div class="drow"><span class="dlab">Entrega</span><div class="dchips" aria-label="Días de entrega">${DAYS.map(d=>`<span class="dchip${c.d.includes(d)?' on':''}" title="${DAYNAME[d]}">${d}</span>`).join('')}</div></div>
+    <div class="drow"><span class="dlab">Entrega</span><div class="dchips" aria-label="Días de entrega">${DAYS.map(d=>`<span class="dchip${c.d.includes(d)?' on':''}" title="${DAYNAME[d]}${(c.df||'').includes(d)?' FLEX':''}">${d}${(c.df||'').includes(d)?' <small>FLEX</small>':''}</span>`).join('')}</div></div>
     <div class="drow"><span class="dlab">Visita</span>${c.vis?`<div class="dchips vis" aria-label="Días de visita del vendedor">${[...DAYS,'DO'].filter(d=>c.vis.includes(d)).map(d=>`<span class="dchip on" title="${DAYNAME[d]||'Domingo'}: visita del vendedor">${d}</span>`).join('')}</div>`:'<span class="z">sin visita en el maestro</span>'}</div>
     <dl class="kv"><dt>Domicilio</dt><dd>${esc(c.dom)||'—'}, ${esc(c.loc)}</dd><dt>Sale de</dt><dd>${esc(c.suc)}</dd><dt>Horario</dt><dd>${esc(c.h)||'—'}</dd>${c.ven?`<dt>Vendedor</dt><dd>${esc(c.ven)}</dd>`:''}<dt>Nota</dt><dd>${esc(c.nota)||'—'}</dd></dl>
     <div class="row"><a class="btn" href="${gm}" target="_blank" rel="noopener">Ver en Google Maps</a><button class="btn" id="history">Historial</button></div><div id="clientHistory" role="status"></div>
@@ -1168,7 +1168,7 @@ function elegirTab(id) {
 $('panelSection').onchange=e=>elegirTab(e.target.value);
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => elegirTab(t.id));
 // ---------- punto de referencia: clientes cercanos a un cliente, una dirección o un punto del mapa ----------
-const diasChips = d => d ? DAYS.filter(x => d.includes(x)).map(x => `<i style="background:${DAY_COL[x]}">${x}</i>`).join('') : '<i class="sd">sin días</i>';
+const diasChips = (d, flex = '') => d ? DAYS.filter(x => d.includes(x)).map(x => `<i style="background:${DAY_COL[x]}">${x}${flex.includes(x)?' FLEX':''}</i>`).join('') : '<i class="sd">sin días</i>';
 const metros = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${num(m / 1000, 1)} km`;
 // Clientes activos y bien ubicados dentro del radio, sin importar sucursal, día ni filtros.
 function cercanos() {
@@ -1188,7 +1188,7 @@ function drawRef() {
     const cs = cercanos().slice(0, 150).map(x => x.c), rc = S.ref.id && byId.get(S.ref.id);
     if (rc && isGeo(rc)) cs.push(rc);
     cs.forEach(c => refLayer.addLayer(L.marker([c.lat, c.lng], {interactive:false, keyboard:false,
-      icon:L.divIcon({className:'dlbl-wrap', iconSize:null, html:`<span class="dlbl">${diasChips(c.d)}</span>`})})));
+      icon:L.divIcon({className:'dlbl-wrap', iconSize:null, html:`<span class="dlbl">${diasChips(c.d, c.df)}</span>`})})));
   }
   const fijo = S.ref.tipo === 'cliente';
   const m = L.marker(ll, {draggable:!fijo, keyboard:false, zIndexOffset:1000, title:fijo ? S.ref.label : 'Arrastrá para ajustar la ubicación',
@@ -1224,14 +1224,14 @@ function renderCer() {
     <div class="cer-head"><div><h2>${{cliente:'Cerca del cliente', dir:'Cerca de la dirección', punto:'Cerca del punto marcado'}[r.tipo]}</h2>
       <b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>
       <button class="btn" id="cerX" type="button" title="Quitar el punto de referencia (Esc)">Quitar</button></div>
-    ${rc ? `<p class="cer-propio">Días del cliente <span class="dlbl">${diasChips(rc.d)}</span></p>` : ''}
+    ${rc ? `<p class="cer-propio">Días del cliente <span class="dlbl">${diasChips(rc.d, rc.df)}</span></p>` : ''}
     ${r.tipo === 'dir' && !r.exacta ? '<p class="cer-aviso">El mapa no tiene esa altura exacta: el marcador quedó sobre la calle o la localidad. Arrastralo hasta el lugar correcto.</p>'
       : r.tipo !== 'cliente' && !r.ajustada ? '<p class="note">Si la ubicación no es exacta, arrastrá el marcador rojo.</p>' : ''}
     <div class="cer-radio"><span>Radio</span><div class="seg seg-sm" role="group" aria-label="Radio alrededor del punto">${RADIOS.map(m => `<button type="button" data-r="${m}" aria-pressed="${m === S.radio}">${metros(m)}</button>`).join('')}</div></div>
     <h2>${n} clientes activos a menos de ${metros(S.radio)}</h2>
     ${n ? `<div class="cer-dias">${porDia.map(([d, k]) => `<div class="cd${k ? '' : ' z'}" title="${DAYNAME[d]}: ${k} de ${n} clientes cercanos"><i style="height:${k ? Math.max(k / max * 100, 6) : 0}%;background:${DAY_COL[d]}"></i><b>${k || '·'}</b><span>${d}</span></div>`).join('')}</div>
       <p class="note">${top[1] ? `El día con más clientes en la zona es el <b>${DAYNAME[top[0]].toLowerCase()}</b> (${top[1]} de ${n}). ` : ''}Combinaciones: ${[...combos].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || 'sin días'} <b>${v}</b>`).join(' · ')}</p>
-      <div class="list">${cs.map(({c, m}) => `<div class="item" data-id="${c.id}" tabindex="0"><span class="id">${c.id}</span><span class="nm">${esc(c.n)}</span><span class="pill">${metros(m)}</span><span class="sub"><span class="dlbl">${diasChips(c.d)}</span>${esc(c.dom) || 'sin domicilio'} · ${esc(c.loc)} · sale de ${esc(c.suc)}</span></div>`).join('')}</div>`
+      <div class="list">${cs.map(({c, m}) => `<div class="item" data-id="${c.id}" tabindex="0"><span class="id">${c.id}</span><span class="nm">${esc(c.n)}</span><span class="pill">${metros(m)}</span><span class="sub"><span class="dlbl">${diasChips(c.d, c.df)}</span>${esc(c.dom) || 'sin domicilio'} · ${esc(c.loc)} · sale de ${esc(c.suc)}</span></div>`).join('')}</div>`
     : `<p class="empty">No hay clientes activos geolocalizados a menos de ${metros(S.radio)}. Probá un radio mayor.</p>`}
     ${r.otras?.length ? `<div class="cer-otras"><h2>¿No era acá? Otras coincidencias</h2>${r.otras.map((o, i) => `<button type="button" class="btn" data-o="${i}">${esc(o.nombre)}</button>`).join('')}</div>` : ''}`;
   $('cerX').onclick = () => quitarRef();
@@ -1297,7 +1297,7 @@ function abrirDrop(ops) {
   qDrop.innerHTML = ops.map((o, i) => {
     const a = `role="option" id="qo${i}" data-i="${i}"`;
     if (o.k === 'cli') { const c = o.c;
-      return `<button type="button" class="qopt" ${a}><span class="id">${c.id}</span><span class="nm">${esc(c.n)}${c.an ? ' <em>· inactivo</em>' : ''}<small>${esc(c.dom) || 'sin domicilio'} · ${esc(c.loc)}${isGeo(c) ? '' : ' · sin coordenadas'}</small></span><span class="dlbl">${diasChips(c.d)}</span></button>`; }
+      return `<button type="button" class="qopt" ${a}><span class="id">${c.id}</span><span class="nm">${esc(c.n)}${c.an ? ' <em>· inactivo</em>' : ''}<small>${esc(c.dom) || 'sin domicilio'} · ${esc(c.loc)}${isGeo(c) ? '' : ' · sin coordenadas'}</small></span><span class="dlbl">${diasChips(c.d, c.df)}</span></button>`; }
     if (o.k === 'dir') return `<button type="button" class="qopt" ${a}><span class="ico" aria-hidden="true">⌖</span><span class="nm">Ubicar la dirección «${esc(o.t)}»<small>Marca el lugar y muestra los días de entrega de los clientes cercanos</small></span></button>`;
     return `<button type="button" class="qopt" ${a}><span class="ico" aria-hidden="true">≡</span><span class="nm">Filtrar los ${o.n} clientes que contienen «${esc(o.t)}»<small>Oculta el resto de los clientes</small></span></button>`;
   }).join('');

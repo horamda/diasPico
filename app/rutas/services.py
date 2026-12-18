@@ -62,6 +62,7 @@ def clientes_vista(incluir_anulados=True):
             "dom": c.domicilio or "", "loc": nombre_localidad or "SIN LOCALIDAD",
             "suc": sucursal_entrega(nombre_localidad, loc.deposito.nombre if loc and loc.deposito else None),
             "d": D.normalizar(e.dias) if e else "", "de": c.dias_erp or "", "vis": agenda.get(c.id_cliente, {}).get("vis", ""),
+            "df": ''.join(d for d in D.lista(e.dias_flex) if d in D.lista(e.dias)) if e else "",
             "an": c.anulado, "ven": agenda.get(c.id_cliente, {}).get("ven", ""), "rv": c.ruta_venta or "",
             "h": c.horario or "", "pl": bool(e and e.en_planilla),
             "lat": lat if _valida(lat, lng) else None, "lng": lng if _valida(lat, lng) else None,
@@ -186,6 +187,9 @@ def actualizar_cliente(id_cliente, data, usuario=None):
 
     if "dias" in data:
         nuevo = D.normalizar(data["dias"])
+        flex = ''.join(d for d in D.lista(e.dias_flex) if d in D.lista(nuevo))
+        if log('dias_flex', e.dias_flex or '', flex):
+            e.dias_flex = flex
         if log("dias", e.dias, nuevo):
             e.dias = nuevo
             e.pendiente_bees = True
@@ -243,7 +247,8 @@ def filas_bees(solo_pendientes=False, minimo=0, fee=0):
     for c in clientes_vista(incluir_anulados=False):
         if solo_pendientes and not c["pend"]:
             continue
-        out.append([BEES_DDC_ID, "", BEES_PREFIJO + c["id"], "POC-level", *D.a_bees(c["d"]),
+        days = [('FLEX' if d in c.get('df', '') else 'FREE') if d in c['d'] else 'NO' for d in D.DIAS] + ['NO']
+        out.append([BEES_DDC_ID, "", BEES_PREFIJO + c["id"], "POC-level", *days,
                     *([minimo] * 7), *([fee] * 7), "WEEKLY", "", "NO", ""])
     return out
 

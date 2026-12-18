@@ -199,6 +199,7 @@ input[type=search]{min-height:32px}
 .dchips{display:flex;gap:4px}
 .dchip{width:32px;padding:4px 0;text-align:center;border-radius:5px;border:1px solid var(--line);font:700 12px var(--f-display);letter-spacing:.05em;color:var(--muted)}
 .dchip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dchip small{display:block;font-size:8px;letter-spacing:0;margin-top:3px}.dchips{flex-wrap:wrap}
 .card h2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 
 /* Listas y accesibilidad */

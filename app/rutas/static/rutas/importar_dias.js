@@ -4,7 +4,7 @@
   const labels={asignar:'Asignar días',reemplazar:'Reemplazar días',conservar:'Conservar días actuales',sin_cambios:'Sin cambios',inactivo:'Cliente inactivo',no_encontrado:'No encontrado en Rutas',error:'Error'};
   const pillClass={asignar:'ok',reemplazar:'warn',error:'bad',no_encontrado:'bad',inactivo:'warn'};
   const dayNames={LU:'Lun',MA:'Mar',MI:'Mié',JU:'Jue',VI:'Vie',SA:'Sáb'};
-  const days=value=>(value.match(/../g)||[]).map(d=>dayNames[d]||d).join(', ')||'Sin días';
+  const days=(value,flex='')=>(value.match(/../g)||[]).map(d=>(dayNames[d]||d)+(flex.includes(d)?' FLEX':'')).join(', ')||'Sin días';
   const st=(msg,kind)=>status($('importStatus'),msg,kind);
   let preview=null,page=0,generation=0;
   function invalidate(){generation++;preview=null;$('importPreview').hidden=true;$('confirmImport').disabled=true;st('Analizá el archivo para generar una vista previa.','info')}
@@ -13,7 +13,7 @@
     const filter=$('importFilter').value;
     const rows=preview.rows.filter(r=>filter==='todos'||(filter==='cambios'?['asignar','reemplazar'].includes(r.estado):['error','inactivo','no_encontrado','conservar'].includes(r.estado)));
     const pages=Math.max(1,Math.ceil(rows.length/50));page=Math.min(page,pages-1);
-    $('importRows').innerHTML=rows.slice(page*50,page*50+50).map(r=>`<tr><td>${r.fila}</td><td>${esc(r.cliente)}</td><td>${esc(r.nombre)}</td><td>${esc(days(r.actuales))}</td><td>${esc(days(r.dias))}</td><td class="${['error','no_encontrado'].includes(r.estado)?'bad':''}">${esc(labels[r.estado])}${r.error?'<br>'+esc(r.error):''}</td></tr>`).join('');
+    $('importRows').innerHTML=rows.slice(page*50,page*50+50).map(r=>`<tr><td>${r.fila}</td><td>${esc(r.cliente)}</td><td>${esc(r.nombre)}</td><td>${esc(days(r.actuales,r.actuales_flex))}</td><td>${esc(days(r.dias,r.dias_flex))}</td><td class="${['error','no_encontrado'].includes(r.estado)?'bad':''}">${esc(labels[r.estado])}${r.error?'<br>'+esc(r.error):''}</td></tr>`).join('');
     $('importPage').textContent=`Página ${page+1} de ${pages} · ${rows.length} filas`;
     $('previousPage').disabled=page===0;$('nextPage').disabled=page>=pages-1;
   }

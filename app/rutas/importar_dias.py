@@ -69,6 +69,7 @@ def leer_csv(content):
                 if not raw.isdecimal() or not 0 < int(raw) <= 2147483647:
                     raise ValueError('Código de cliente inválido')
                 item['id'] = int(raw)
+                item['dias_flex'] = ''
                 if bees:
                     item['cliente'] = raw
                     erp = str(row.get('ERP_POC_ID') or '').strip()
@@ -80,6 +81,7 @@ def leer_csv(content):
                     if any(v not in {'FREE', 'FLEX', 'NO'} for v in values):
                         raise ValueError('Marca BEES inválida: se admite FREE, FLEX o NO')
                     item['dias'] = ''.join(d for d, v in zip(DIAS, values) if v in {'FREE', 'FLEX'})
+                    item['dias_flex'] = ''.join(d for d, v in zip(DIAS, values) if v == 'FLEX')
                 else:
                     values = [normalizar(row[h]) for h in ES]
                     if any(v not in {'1', '', '0'} for v in values):
@@ -104,7 +106,7 @@ def serializer():
 
 
 def estado(entrega):
-    return None if entrega is None else [entrega.dias or '', entrega.actualizado.isoformat() if entrega.actualizado else None]
+    return None if entrega is None else [entrega.dias or '', entrega.actualizado.isoformat() if entrega.actualizado else None, entrega.dias_flex or '']
 
 
 def preparar(content, archivo, usuario, modo='vacios', actor=None):
@@ -116,6 +118,7 @@ def preparar(content, archivo, usuario, modo='vacios', actor=None):
     for row in rows:
         c = clients.get(row.get('id'))
         row.update(nombre=c.fantasia or c.razon_social or '' if c else '', actuales=c.entrega.dias or '' if c and c.entrega else '')
+        row['actuales_flex'] = c.entrega.dias_flex or '' if c and c.entrega else ''
         if row['error']:
             status = 'error'
         elif c is None:
@@ -123,13 +126,13 @@ def preparar(content, archivo, usuario, modo='vacios', actor=None):
             row['error'] = 'No está en Rutas. Actualizá desde maestro y revisá el código.'
         elif c.anulado:
             status = 'inactivo'
-        elif row['actuales'] == row['dias']:
+        elif row['actuales'] == row['dias'] and row['actuales_flex'] == row['dias_flex']:
             status = 'sin_cambios'
         elif modo == 'vacios' and row['actuales']:
             status = 'conservar'
         else:
             status = 'reemplazar' if row['actuales'] else 'asignar'
-            changes.append({'id': c.id_cliente, 'dias': row['dias'], 'antes': estado(c.entrega)})
+            changes.append({'id': c.id_cliente, 'dias': row['dias'], 'dias_flex': row['dias_flex'], 'antes': estado(c.entrega)})
         row['estado'] = status
         summary[status] += 1
     result = dict(summary, total=len(rows), cambios=len(changes))
@@ -182,6 +185,10 @@ def confirmar(token, usuario):
             s.add(CambioLog(id_cliente=change['id'], campo='dias', antes=e.dias or '',
                             despues=change['dias'], usuario=payload['actor'], fecha=now))
             e.dias = change['dias']
+            if (e.dias_flex or '') != change['dias_flex']:
+                s.add(CambioLog(id_cliente=change['id'], campo='dias_flex', antes=e.dias_flex or '',
+                                despues=change['dias_flex'], usuario=payload['actor'], fecha=now))
+            e.dias_flex = change['dias_flex']
             e.en_planilla = True
             e.pendiente_bees = True
             e.actualizado, e.actualizado_por = now, payload['actor']

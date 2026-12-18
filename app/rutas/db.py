@@ -33,4 +33,7 @@ def create_all():
                     from sqlalchemy import text
                     conn.execute(text('SELECT pg_advisory_xact_lock(7319020)'))
                 Base.metadata.create_all(conn)
+                from sqlalchemy import inspect, text
+                if 'dias_flex' not in {c['name'] for c in inspect(conn).get_columns('rt_cliente_entrega')}:
+                    conn.execute(text("ALTER TABLE rt_cliente_entrega ADD COLUMN dias_flex VARCHAR(12) NOT NULL DEFAULT ''"))
             state['ready'] = True
