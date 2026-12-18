@@ -6,6 +6,45 @@ from app.rutas.db import Session
 from app.rutas.models import Cliente, ClienteEntrega, CambioLog, ImportacionDias
 
 HEADER = 'CLIENTE;LUNES;MARTES;MIERCOLES;JUEVES;VIERNES ;SABADO\n'
+BEES_HEADER = 'Vendor_Account_ID;ERP_POC_ID;Mon;Tue;Wed;Thu;Fri;Sat;Sun;Delivery_Frequency\n'
+
+
+def bees_content(line='13692800000123;;FREE;NO;FLEX;FREE;NO;FLEX;FREE;WEEKLY\n'):
+    return (BEES_HEADER + line).encode('utf-8-sig')
+
+
+def test_bees_free_flex_and_ignored_sunday():
+    row = leer_csv(bees_content())[0]
+    assert row['id'] == 123 and row['cliente'] == '123'
+    assert row['dias'] == 'LUMIJUSA'
+    assert not row['error']
+    row = leer_csv(bees_content('13692800000123;;NO;NO;NO;NO;NO;NO;FREE;WEEKLY\n'))[0]
+    assert row['dias'] == '' and not row['error']
+
+
+@pytest.mark.parametrize('line', [
+    '123;;FREE;NO;NO;NO;NO;NO;NO;WEEKLY\n',
+    '13692800000123;456;FREE;NO;NO;NO;NO;NO;NO;WEEKLY\n',
+    '13692800000123;;OTHER;NO;NO;NO;NO;NO;NO;WEEKLY\n',
+    '13692800000123;;FREE;NO;NO;NO;NO;NO;NO;BIWEEKLY\n',
+])
+def test_bees_invalid_rows_excluded(line):
+    assert leer_csv(bees_content(line))[0]['error']
+
+
+def test_bees_duplicate_clients_excluded():
+    line = '13692800000123;;FREE;NO;NO;NO;NO;NO;NO;WEEKLY\n'
+    assert all(r['error'] for r in leer_csv(bees_content(line + line)))
+
+
+def test_bees_preview_and_confirmation(app):
+    seed(app)
+    with app.app_context():
+        result = preparar(bees_content(), 'bees.csv', '1')
+        assert result['resumen']['asignar'] == 1
+        assert Session().get(ClienteEntrega, 123).dias == ''
+        confirmar(result['token'], '1')
+        assert Session().get(ClienteEntrega, 123).dias == 'LUMIJUSA'
 
 
 def content(lines='123;1;;;1;;\n'):

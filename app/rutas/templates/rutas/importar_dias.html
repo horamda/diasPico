@@ -2,31 +2,46 @@
 <html lang="es">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Importar días de entrega · Portal</title>
+  <title>Importar días de entrega desde BEES · Portal</title>
   <link rel="stylesheet" href="{{ url_for('rutas.static', filename='rutas/mapa.css') }}">
-  <style>html,body{height:auto}.import-form{display:flex;flex-wrap:wrap;gap:16px;align-items:end}.import-form label{display:grid;gap:8px}.import-summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.import-table{overflow:auto;max-height:60vh}.import-table table{min-width:700px;width:100%}.import-table th{position:sticky;top:0;background:var(--panel)}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}</style>
+  <style>html,body{height:auto}.import-form{display:flex;flex-wrap:wrap;gap:16px;align-items:end}.import-form label{display:grid;gap:8px}.import-summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.import-table{overflow:auto;max-height:60vh}.import-table table{min-width:700px;width:100%}.import-table th{position:sticky;top:0;background:var(--panel)}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}.import-rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}.import-rules div{border:1px solid var(--border,#d6dce5);border-radius:8px;padding:16px}.import-rules strong,.import-rules span{display:block}.import-rules span{margin-top:6px}.panel h2{margin-top:0}.wrap>.panel{margin-bottom:18px}@media(max-width:700px){.import-rules{grid-template-columns:1fr}.import-form label{width:100%}.import-form select{max-width:100%}}</style>
 </head>
 <body>
-<header><h1>Importar días de entrega<small>Relacionar el CSV con los códigos de cliente</small></h1>
+<header><h1>Importar días de entrega<small>Actualizá los días de entrega con la bajada de BEES</small></h1>
   <nav class="topnav"><a href="/importaciones-datos">Importaciones de datos</a><a href="{{ url_for('portal.portal_home') }}">Portal</a><a href="{{ url_for('rutas.mapa') }}">Mapa</a><a href="{{ url_for('rutas.plan_page') }}">Camiones y localidades</a></nav>
 </header>
 <main class="wrap">
   <section class="panel">
-    <p>Actualizá los clientes desde el maestro antes de analizar el archivo. Esta importación modifica únicamente los días de entrega; conserva notas, coordenadas y sucursales.</p>
-    <p class="note">Formato: CLIENTE y LUNES a SABADO. Un 1 indica visita ese día; vacío o 0, sin visita. Las columnas de BEES se ignoran. Los clientes inactivos según el maestro de Rutas y los registros con errores se excluyen.</p>
-    <p><button type="button" class="btn" id="refreshImportMaster">Actualizar clientes desde maestro</button></p>
+    <h2>Importá la bajada de BEES</h2>
+    <p>Subí el CSV tal como lo descargás de BEES. El sistema relaciona cada cuenta con su código de cliente y propone los días de entrega.</p>
+    <div class="import-rules" aria-label="Cómo se interpretan los días">
+      <div><strong>FREE y FLEX</strong><span>Se toma como día de entrega.</span></div>
+      <div><strong>NO</strong><span>Sin entrega ese día.</span></div>
+      <div><strong>Domingo</strong><span>Se ignora. Se conservan los días de lunes a sábado.</span></div>
+    </div>
+    <p class="note">Se actualizan los días de entrega de clientes existentes en Rutas. Los importes, mínimos de pedido y cargos de BEES no se importan.</p>
+  </section>
+  <section class="panel">
+    <h2>1. Actualizá la lista de clientes</h2>
+    <p>Traé los clientes del maestro del portal para que Rutas pueda reconocer los códigos del archivo.</p>
+    <button type="button" class="btn" id="refreshImportMaster">Actualizar clientes desde maestro</button>
+  </section>
+  <section class="panel">
+    <h2>2. Subí y analizá el CSV de BEES</h2>
     <form id="importForm" class="import-form">
-      <label for="importFile">Archivo CSV (hasta 5 MB)<input id="importFile" type="file" accept=".csv,text/csv" required></label>
-      <label for="importMode">Qué actualizar<select id="importMode"><option value="vacios">Completar solo clientes sin días</option><option value="reemplazar">Reemplazar también días existentes</option></select></label>
-      <button class="btn primary" id="previewButton" type="submit">Analizar archivo</button>
+      <label for="importFile">Bajada de BEES · CSV de hasta 5 MB<input id="importFile" type="file" accept=".csv,text/csv" aria-describedby="beesFileHelp" required></label>
+      <label for="importMode">Qué días actualizar<select id="importMode" aria-describedby="importModeHelp"><option value="vacios">Solo clientes que aún no tienen días</option><option value="reemplazar">Actualizar también los días existentes</option></select></label>
+      <button class="btn primary" id="previewButton" type="submit">Analizar CSV de BEES</button>
     </form>
-    <p class="note">Reemplazar también puede quitar días si la fila del archivo está vacía. Revisá los valores actuales y propuestos antes de confirmar.</p>
+    <p id="beesFileHelp" class="note">Usá el archivo original con Vendor_Account_ID y las columnas Mon, Tue, Wed, Thu, Fri, Sat y Sun. No hace falta completar una plantilla.</p>
+    <p id="importModeHelp" class="note">La primera opción conserva los días ya cargados. La segunda los reemplaza por los de BEES: si todos los días de lunes a sábado están en NO, el cliente queda sin días de entrega.</p>
+    <p class="note">Analizar muestra una vista previa. Los cambios se guardan al confirmar en el paso 3. Los clientes inactivos, no encontrados, duplicados y las filas con errores o frecuencia no semanal quedan excluidos.</p>
   </section>
   <p id="importStatus" role="status" aria-live="polite"></p>
   <section id="importPreview" class="panel" hidden>
-    <h2>Vista previa</h2><div id="importSummary" class="import-summary"></div>
+    <h2>3. Revisá y confirmá los cambios</h2><p>Compará los días actuales con los propuestos por BEES. Revisá las filas excluidas antes de confirmar.</p><div id="importSummary" class="import-summary"></div>
     <div class="actions"><label for="importFilter">Mostrar <select id="importFilter"><option value="todos">Todos</option><option value="cambios">Cambios a aplicar</option><option value="excluidos">Excluidos y conservados</option></select></label><button class="btn" id="previousPage" type="button">Anterior</button><span id="importPage"></span><button class="btn" id="nextPage" type="button">Siguiente</button></div>
-    <div class="import-table"><table><thead><tr><th>Fila</th><th>Cliente</th><th>Nombre</th><th>Días actuales</th><th>Días del archivo</th><th>Resultado</th></tr></thead><tbody id="importRows"></tbody></table></div>
+    <div class="import-table"><table><thead><tr><th>Fila</th><th>Cliente</th><th>Nombre</th><th>Días actuales</th><th>Días de BEES · lun a sáb</th><th>Resultado</th></tr></thead><tbody id="importRows"></tbody></table></div>
     <div class="actions"><button class="btn primary" id="confirmImport" type="button" disabled>Confirmar importación</button><a class="btn" href="{{ url_for('rutas.mapa') }}">Volver al mapa</a></div>
   </section>
 </main>

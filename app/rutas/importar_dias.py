@@ -18,6 +18,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 20000
 ES = ('LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO')
 DIAS = ('LU', 'MA', 'MI', 'JU', 'VI', 'SA')
+BEES_DIAS = ('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN')
 
 
 def normalizar(value):
@@ -45,26 +46,45 @@ def leer_csv(content):
         if len(set(fields)) != len(fields):
             raise ValueError('Hay columnas duplicadas en el encabezado.')
         reader.fieldnames = fields
-        if 'CLIENTE' not in fields or not all(h in fields for h in ES):
-            raise ValueError('Se requiere CLIENTE y las columnas LUNES a SABADO.')
+        plantilla = 'CLIENTE' in fields and all(h in fields for h in ES)
+        bees = not plantilla and 'VENDOR_ACCOUNT_ID' in fields and all(h in fields for h in BEES_DIAS)
+        if not plantilla and not bees:
+            raise ValueError('Se requiere CLIENTE y LUNES a SABADO, o un CSV BEES con Vendor_Account_ID y Mon a Sun.')
         rows = []
         for row in reader:
             if len(rows) >= MAX_ROWS:
                 raise ValueError('El archivo supera las 20.000 filas.')
             if not any(v for v in row.values()):
                 continue
-            item = {'fila': reader.line_num, 'cliente': str(row.get('CLIENTE') or '').strip(), 'dias': '', 'error': ''}
+            item = {'fila': reader.line_num, 'cliente': str(row.get('VENDOR_ACCOUNT_ID' if bees else 'CLIENTE') or '').strip(), 'dias': '', 'error': ''}
             try:
                 if None in row or any(v is None for v in row.values()):
                     raise ValueError('Cantidad de columnas incorrecta')
                 raw = item['cliente']
+                if bees:
+                    from .services import BEES_PREFIJO
+                    if not raw.isdecimal():
+                        raise ValueError('Vendor_Account_ID inválido')
+                    raw = str(int(raw) - BEES_PREFIJO)
                 if not raw.isdecimal() or not 0 < int(raw) <= 2147483647:
                     raise ValueError('Código de cliente inválido')
                 item['id'] = int(raw)
-                values = [normalizar(row[h]) for h in ES]
-                if any(v not in {'1', '', '0'} for v in values):
-                    raise ValueError('Marca de día inválida: usá 1, vacío o 0')
-                item['dias'] = ''.join(d for d, v in zip(DIAS, values) if v == '1')
+                if bees:
+                    item['cliente'] = raw
+                    erp = str(row.get('ERP_POC_ID') or '').strip()
+                    if erp and (not erp.isdecimal() or int(erp) != item['id']):
+                        raise ValueError('ERP_POC_ID no coincide con el cliente de Vendor_Account_ID')
+                    if normalizar(row.get('DELIVERY_FREQUENCY') or 'WEEKLY') != 'WEEKLY':
+                        raise ValueError('Frecuencia de entrega no semanal: revisar manualmente')
+                    values = [normalizar(row[h]) for h in BEES_DIAS[:-1]]
+                    if any(v not in {'FREE', 'FLEX', 'NO'} for v in values):
+                        raise ValueError('Marca BEES inválida: se admite FREE, FLEX o NO')
+                    item['dias'] = ''.join(d for d, v in zip(DIAS, values) if v in {'FREE', 'FLEX'})
+                else:
+                    values = [normalizar(row[h]) for h in ES]
+                    if any(v not in {'1', '', '0'} for v in values):
+                        raise ValueError('Marca de día inválida: usá 1, vacío o 0')
+                    item['dias'] = ''.join(d for d, v in zip(DIAS, values) if v == '1')
             except ValueError as exc:
                 item['error'] = str(exc)
             rows.append(item)
