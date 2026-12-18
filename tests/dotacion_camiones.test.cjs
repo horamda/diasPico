@@ -66,11 +66,24 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   get('branch').value='TODAS';
   get('month').value='01'; get('month').handlers.change();
   assert.match(requests[18].url,/incluir_pallets=1/);
-  respond(18,{filas:[row('1',1,4,8,'2025-01-01'),row('1',2,2,4,'2025-01-01')],pallets:[
+  respond(18,{clientes:[{fecha:'2025-01-01',sucursal_id:'TODAS',clientes_unicos:7},{fecha:'2025-01-01',sucursal_id:'1',clientes_unicos:5},{fecha:'2025-01-01',sucursal_id:'2',clientes_unicos:4}],filas:[row('1',1,4,8,'2025-01-01'),row('1',2,2,4,'2025-01-01')],pallets:[
     {fecha:'2025-01-01',sucursal_id:'1',venta:10.5,cuenta_orden:2,faltantes_venta:0,faltantes_cuenta_orden:0},
     {fecha:'2025-01-02',sucursal_id:'1',venta:3,cuenta_orden:1,faltantes_venta:0,faltantes_cuenta_orden:0},
     {fecha:'2025-01-01',sucursal_id:'2',venta:20,cuenta_orden:5,faltantes_venta:0,faltantes_cuenta_orden:0}
   ]}); await tick();
+  const calendars = get('calendarGrid').innerHTML.split('<section').slice(1);
+  assert.equal(calendars.length,7);
+  assert.match(calendars[0],/datetime="2025-01-01">1<\/time><strong>37,5/);
+  assert.match(calendars[1],/datetime="2025-01-01">1<\/time><strong>7/); // Total deduplicado, no 5 + 4
+  assert.match(calendars[2],/datetime="2025-01-01">1<\/time><strong>4/);
+  assert.match(calendars[3],/datetime="2025-01-01">1<\/time><strong>2/);
+  assert.match(calendars[4],/datetime="2025-01-01">1<\/time><strong>8/);
+  assert.match(calendars[5],/datetime="2025-01-01">1<\/time><strong>4/);
+  assert.match(calendars[6],/datetime="2025-01-01">1<\/time><strong>7,0/);
+  assert.match(calendars[4],/datetime="2025-01-02">2<\/time><strong>—/);
+  assert.match(calendars[6],/datetime="2025-01-02">2<\/time><strong>1,0/);
+  assert.match(calendars[0],/calendar-empty"><\/td><td class="calendar-empty"><\/td><td class=""><time datetime="2025-01-01"/); // Miércoles
+  assert.match(calendars[0],/datetime="2025-01-31"/);
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>33,5/); // No duplica por salida
   assert.match(get('productivityMetrics').innerHTML,/salida<strong>1,8/); // 10.5 / 6: excluye ventas sin operación
   assert.match(get('productivityMetrics').innerHTML,/asignación<strong>0,9/); // 10.5 / 12
@@ -114,6 +127,7 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('totals').innerHTML,/<td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td><td class="total-cell">41,5<\/td><td class="venta-cell">33,5<\/td><td class="cyo-cell">8,0<\/td>/);
   get('branch').value='2'; get('branch').handlers.change();
   assert.match(get('palletMetrics').innerHTML,/Pallets venta<strong>20/);
+  assert.match(get('calendarGrid').innerHTML,/datetime="2025-01-01">1<\/time><strong>4/);
   assert.match(get('productivityMetrics').innerHTML,/salida<strong>—/);
   assert.match(get('simulationStatus').textContent,/0 de 1 días/);
   assert.doesNotMatch(get('detail').innerHTML,/Casa Central/);
@@ -126,6 +140,8 @@ const row = (sucursal_id,nro_salida,camiones,personas,fecha='2026-11-02') => ({s
   assert.match(get('palletMetrics').innerHTML,/Pallets cta. y orden<strong>2/);
   assert.match(get('totals').innerHTML,/<td class="venta-cell">—<\/td><td class="cyo-cell">2,0<\/td>/);
   assert.equal(get('results').hidden,false);
+  assert.match(get('calendarGrid').innerHTML,/datetime="2025-02-28"/);
+  assert.doesNotMatch(get('calendarGrid').innerHTML,/2025-02-29/);
   comparisonData={filas:[row('2',1,2,6,'2025-12-01')],pallets:[{fecha:'2025-12-01',sucursal_id:'2',venta:10,cuenta_orden:0}]};
   get('year').value='2026';get('month').value='12';get('month').handlers.change();
   respond(20,{filas:[row('2',1,3,9,'2026-12-01')],pallets:[{fecha:'2026-12-01',sucursal_id:'2',venta:15,cuenta_orden:2}]});await tick();

@@ -6,6 +6,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const name = id => (id === 'TODAS' ? 'Todas las sucursales' : names[id]) || `Sucursal ${id}`;
   let rows = [], palletRows = [], visible = [], requestId = 0;
+  let clientRows = [];
   let previousRows = [], previousPallets = [], comparisonState = 'loading';
   const palletFmt = value => value === null || value === undefined ? '—' : new Intl.NumberFormat('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1}).format(value);
   const palletSum = (rs, field) => !rs.length || rs.some(r=>r[field] === null) ? null : sum(rs, field);
@@ -153,11 +154,59 @@
     if (data.error) throw new Error('La fuente de operación no está disponible. Reintentá en unos minutos.');
     return data;
   }
+  function renderCalendars(filtered, pallets) {
+    const month = $('month').value, year = Number($('year').value);
+    $('dailyCalendars').hidden = false;
+    $('calendarGrid').innerHTML = '';
+    $('calendarPeriod').textContent = `${period()} · ${name($('branch').value)}`;
+    $('calendarNote').textContent = month === 'ALL'
+      ? 'Seleccioná un mes para ver los calendarios diarios.'
+      : '— Sin registro o dato incompleto · 0 Con registro en cero. Los valores suman las sucursales con datos. Clientes según fecha del comprobante; camiones y recargas cuentan salidas, no patentes únicas.';
+    if (month === 'ALL') return;
+    const days = new Date(year, Number(month), 0).getDate();
+    const offset = (new Date(year, Number(month)-1, 1).getDay()+6)%7;
+    const clients = clientRows.filter(r=>String(r.sucursal_id)===$('branch').value);
+    const definitions = [
+      ['Pallets por día', 'Venta + cuenta y orden', 'pallets', date=>{
+        const rs=pallets.filter(r=>r.fecha===date), a=palletSum(rs,'venta'), b=palletSum(rs,'cuenta_orden');
+        return a===null||b===null ? null : a+b;
+      }],
+      ['Clientes únicos por día', 'Sin duplicar clientes entre sucursales', 'clients', date=>clients.find(r=>r.fecha===date)?.clientes_unicos ?? null],
+      ['Camiones por día', 'Reparto · primera salida', 'trucks', date=>{
+        const rs=filtered.filter(r=>r.fecha===date&&r.nro_salida===1);
+        return rs.length ? sum(rs,'camiones') : null;
+      }],
+      ['Recargas por día', 'Segunda salida', 'reloads', date=>{
+        const rs=filtered.filter(r=>r.fecha===date&&r.nro_salida===2);
+        return rs.length ? sum(rs,'camiones') : null;
+      }],
+      ['Personas · primera salida', 'Choferes + ayudantes de reparto · asignaciones del día', 'people', date=>{
+        const rs=filtered.filter(r=>r.fecha===date&&r.nro_salida===1);
+        return rs.length ? sum(rs,'personas') : null;
+      }],
+      ['Personas · recargas', 'Choferes + ayudantes de segunda salida · asignaciones del día', 'reload-people', date=>{
+        const rs=filtered.filter(r=>r.fecha===date&&r.nro_salida===2);
+        return rs.length ? sum(rs,'personas') : null;
+      }],
+      ['Pallets · cuenta y orden', 'Pallets documentados por día', 'pallets-cyo', date=>palletSum(pallets.filter(r=>r.fecha===date),'cuenta_orden')]
+    ];
+    $('calendarGrid').innerHTML = definitions.map(([title,note,kind,value])=>{
+      let cells = Array.from({length:offset},()=>'<td class="calendar-empty"></td>');
+      for(let day=1;day<=days;day++) {
+        const date=`${year}-${month}-${String(day).padStart(2,'0')}`, n=value(date);
+        cells.push(`<td class="${n===null?'calendar-missing':''}"><time datetime="${date}">${day}</time><strong>${n===null?'—':kind.startsWith('pallets')?palletFmt(n):fmt(n)}</strong></td>`);
+      }
+      while(cells.length%7) cells.push('<td class="calendar-empty"></td>');
+      const weeks=Array.from({length:cells.length/7},(_,i)=>`<tr>${cells.slice(i*7,i*7+7).join('')}</tr>`).join('');
+      return `<section class="panel calendar-card calendar-${kind}"><h3>${title}</h3><p class="muted">${note}</p><table class="month-calendar"><caption>${esc(title+' · '+period()+' · '+name($('branch').value))}</caption><thead><tr>${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${weeks}</tbody></table></section>`;
+    }).join('');
+  }
   function render() {
     renderComparison();
     const branch = $('branch').value;
     const filtered = rows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
     const pallets = palletRows.filter(r => branch === 'TODAS' || String(r.sucursal_id) === branch);
+    renderCalendars(filtered, pallets);
     const groups = new Map();
     for (const r of filtered) {
       const key = `${r.fecha}|${r.sucursal_id}`;
@@ -294,6 +343,7 @@
   }
   async function load() {
     const token = ++requestId;
+    $('dailyCalendars').hidden = true;
     simulationReady = false;
     renderSimulation();
     comparisonState='loading'; previousRows=[]; previousPallets=[];
@@ -306,12 +356,13 @@
       const results = [];
       // Limitar consultas concurrentes para no saturar el pool de conexiones.
       for (let i=0; i<months.length; i+=3) {
-        const batch = await Promise.all(months.slice(i,i+3).map(mes=>json('/api/sync/operacion-camiones/mensual?' + new URLSearchParams({empresa_id:'1',sucursal_id:'TODAS',anio,mes,incluir_pallets:'1'}))));
+        const batch = await Promise.all(months.slice(i,i+3).map(mes=>json('/api/sync/operacion-camiones/mensual?' + new URLSearchParams({empresa_id:'1',sucursal_id:'TODAS',anio,mes,incluir_pallets:'1',incluir_clientes:$('month').value==='ALL'?'0':'1'}))));
         if (token !== requestId) return;
         results.push(...batch);
       }
       if (token !== requestId) return;
       if (results.some(data=>!Array.isArray(data.filas))) throw new Error('La fuente no devolvió un detalle válido.');
+      clientRows = results.flatMap(data=>data.clientes || []);
       rows = results.flatMap(data=>data.filas); palletRows = results.flatMap(data=>data.pallets || []); render();
       void loadComparison(token,Number(anio),months);
     } catch (error) {

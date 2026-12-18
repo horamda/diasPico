@@ -84,5 +84,8 @@ def operacion_mensual():
         if request.args.get('incluir_pallets') == '1':
             from app.services.dotacion_pallets_svc import get_pallets_diarios
             result['pallets'] = get_pallets_diarios(anio, mes, sucursal_id)
+        if request.args.get('incluir_clientes') == '1':
+            from app.services.dotacion_pallets_svc import get_clientes_diarios
+            result['clientes'] = get_clientes_diarios(anio, mes, sucursal_id)
         return result
     return _json_call(_detalle)
