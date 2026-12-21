@@ -29,7 +29,7 @@ test('paneles de localidades y ventas renderizan con y sin datos de volumen', ()
   const panels = new Map();
   const element = id => { if (!panels.has(id)) panels.set(id, {innerHTML:'', querySelectorAll: () => []}); return panels.get(id); };
   Object.assign(context, {$:element, scope:()=>[], FLT:Object.fromEntries(['sindias','singeo','far','anulado'].map(k=>[k,()=>false])), venta:()=>null, isGeo:()=>true,
-    viewData:{por_localidad:[]}, compActivo:()=>false, S:{day:'TODOS',periodo:7,V:null}, DAYS:['LU'],
+    viewData:{por_localidad:[]}, csvLocalidades:()=>{}, compActivo:()=>false, S:{day:'TODOS',periodo:7,V:null}, DAYS:['LU'],
     PERIODOS:[7,15,30,45,60,90,120], bindItems:()=>{}, money:n=>String(n)});
   vm.runInContext(source.slice(source.indexOf('function renderLoc()'), source.indexOf('function tablaComparar()')),context);
   vm.runInContext(source.slice(source.indexOf('function renderVen()'), source.indexOf('// ---------- recorridos')),context);

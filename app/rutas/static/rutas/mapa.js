@@ -539,6 +539,14 @@ function renderLegend(list) {
 
 // ---------- paneles ----------
 function scope(){return visible()}
+function csvLocalidades() {
+  const rows = viewData.por_localidad;
+  if (!rows.length) return;
+  const days = compActivo() ? S.cdias : S.day === 'TODOS' ? DAYS : [S.day];
+  const blob = new Blob([RutasVista.csvLocalidades(rows, days)], {type:'text/csv;charset=utf-8'});
+  const a = Object.assign(document.createElement('a'), {href:URL.createObjectURL(blob), download:`localidades_${days.join('-')}_${new Date().toISOString().slice(0,10)}.csv`});
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 function renderLoc() {
   const sc = scope(), k = f => sc.filter(FLT[f]).length;
   const kp = [['',sc.length,'clientes filtrados',null],['',sc.filter(isGeo).length,'geolocalizados',null],
@@ -553,9 +561,10 @@ function renderLoc() {
    <div class="loc-health">${kp.filter(([,n,,f])=>f&&(n>0||S.flt===f)).map(([c,n,l,f])=>`<button class="btn ${c}" data-f="${f}" aria-pressed="${S.flt===f}"><b>${n}</b> ${l}</button>`).join('')||'<span>Sin alertas de ubicación o días en esta vista</span>'}</div>
    ${S.flt?`<p class="note">Filtro aplicado: <b>${FLT_LABEL[S.flt]||S.flt}</b> · <a href="#" id="clrF">quitar</a></p>`:''}
    ${compActivo()?tablaComparar():''}
-   <div><h2>${compActivo()?'Clientes por localidad · '+S.cdias.map(d=>DAYSHORT[d]).join(' + '):S.day==='TODOS'?'Clientes por localidad y día':'Localidades ? '+DAYNAME[S.day]}</h2></div>
+   <div class="rec-head"><h2>${compActivo()?'Clientes por localidad · '+S.cdias.map(d=>DAYSHORT[d]).join(' + '):S.day==='TODOS'?'Clientes por localidad y día':'Localidades · '+DAYNAME[S.day]}</h2><button type="button" class="btn" id="exportLoc" ${rows.length?'':'disabled'} title="Descargar las localidades y los días de esta vista en CSV compatible con Excel">Exportar CSV</button></div>
    ${rows.length?`<div class="loc-cards">${rows.map(r=>`<button type="button" class="loc-card" data-loc="${esc(r.loc)}" title="Ver ${esc(r.loc)} en el mapa"><span class="loc-card-title"><span><i class="sw" style="background:${colorLoc(r.loc)}"></i>${esc(r.loc)}</span><b>${num(r.clientes)}</b></span><span class="loc-card-sub">${esc(r.suc)} <span>${r.sin_geo?`${r.sin_geo} sin ubicación`:'Con ubicación'}</span></span><span class="loc-days">${days.map(d=>`<span class="${r[d]?'':'empty-day'}"><span>${DAYSHORT[d]}</span><b>${r[d]||'—'}</b></span>`).join('')}</span></button>`).join('')}</div><p class="note">Seleccioná una localidad para acercar el mapa. Un cliente puede tener varios días.</p>`:'<p class="empty">No hay clientes para los filtros elegidos.</p>'}`;
   $('p-loc').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.flt = S.flt===b.dataset.f ? null : b.dataset.f; render(); });
+  $('exportLoc').onclick = csvLocalidades;
   const cf = $('clrF'); if (cf) cf.onclick = e => { e.preventDefault(); S.flt = null; render(); };
   $('p-loc').querySelectorAll('[data-loc]').forEach(tr => { tr.onclick = () => zoomLoc(tr.dataset.loc);
     tr.onkeydown = e => { if (e.key === 'Enter') zoomLoc(tr.dataset.loc); }; });

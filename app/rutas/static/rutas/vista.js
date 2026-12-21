@@ -49,5 +49,19 @@
       sinGeo:activos.filter(c=>c.lat==null||c.lng==null).length,
       sinCamion:activos.filter(c=>dias.some(d=>c.d.includes(d)&&!cubiertas.has(JSON.stringify([c.suc,c.loc,d])))).length};
   }
-  const api={filtrar,resumir,indicadores,alertas};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RutasVista=api;
+  function csvLocalidades(filas, dias=DAYS) {
+    const nombres={LU:'Lunes',MA:'Martes',MI:'Miércoles',JU:'Jueves',VI:'Viernes',SA:'Sábado'};
+    const celda=v=>{
+      let s=String(v??'');
+      // Evita interpretar nombres importados como fórmulas al abrir en Excel.
+      if(typeof v==='string' && /^[\s]*[=+@-]/.test(s))s="'"+s;
+      return '"'+s.replace(/"/g,'""')+'"';
+    };
+    const valores=r=>[r.clientes,r.sin_geo,r.sin_dias,...dias.map(d=>r[d]||0)];
+    const totales=filas.reduce((a,r)=>a.map((n,i)=>n+valores(r)[i]),Array(3+dias.length).fill(0));
+    const tabla=[['Sucursal','Localidad','Clientes','Sin ubicación','Sin días de entrega',...dias.map(d=>nombres[d])],
+      ...filas.map(r=>[r.suc,r.loc,...valores(r)]),['TOTAL','',...totales]];
+    return '\uFEFF'+tabla.map(r=>r.map(celda).join(';')).join('\r\n');
+  }
+  const api={filtrar,resumir,indicadores,alertas,csvLocalidades};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RutasVista=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
