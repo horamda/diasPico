@@ -4,13 +4,13 @@
   const ORDEN_LOCALIDADES=['GENERAL LAVALLE','SAN CLEMENTE DEL TUYU','LAS TONINAS',
     'SANTA TERESITA','MAR DEL TUYU','COSTA DEL ESTE','AGUAS VERDES','LA LUCILA DEL MAR',
     'COSTA AZUL','SAN BERNARDO DEL TUYU','PARAJE PAVON','MAR DE AJO','NUEVA ATLANTIS'];
+  const ordenPorLocalidad=new Map(ORDEN_LOCALIDADES.map((nombre,i)=>[nombre,12-i]));
   const nombreLocalidad=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
   function compararLocalidades(a,b){
     a=nombreLocalidad(a);b=nombreLocalidad(b);
-    const posicion=n=>{const i=ORDEN_LOCALIDADES.indexOf(n);return i<0?ORDEN_LOCALIDADES.length:i;};
-    return posicion(a)-posicion(b)||a.localeCompare(b,'es');
+    return (ordenPorLocalidad.get(b)??-1)-(ordenPorLocalidad.get(a)??-1)||a.localeCompare(b,'es');
   }
-  const compararFilasLocalidad=(a,b)=>String(a.suc??'').localeCompare(String(b.suc??''))||compararLocalidades(a.loc,b.loc);
+  const compararFilasLocalidad=(a,b)=>compararLocalidades(a.loc,b.loc)||String(a.suc??'').localeCompare(String(b.suc??''));
   function filtrar(clientes,{suc='TODAS',day='TODOS',q=''}={},extra=()=>true){
     const term=q.trim().toUpperCase();
     return clientes.filter(c=>(suc==='TODAS'||c.suc===suc)

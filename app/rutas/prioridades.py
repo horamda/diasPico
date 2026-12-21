@@ -201,7 +201,7 @@ def analizar(clientes, plan, actual, anterior, docs, dias, suc, meta, seleccion=
             elif cap and cap > 0 and len(cs) > cap:
                 alerta('capacidad', 'alta', rc, f'{d}: {len(cs)} clientes asignados para un tope orientativo de {cap}.',
                        'Revisar distribución de paradas y tiempos; no implica exceso físico de peso.', clientes_afectados=[c['id'] for c in cs], **carga(cs))
-    alertas.sort(key=lambda a: (a['suc'], clave_localidad(a['loc']), a['nivel'] != 'alta', -max(a['bultos'], 0), a['nombre']))
+    alertas.sort(key=lambda a: (clave_localidad(a['loc']), a['suc'], a['nivel'] != 'alta', -max(a['bultos'], 0), a['nombre']))
     resumen = []
     for tipo in dict.fromkeys(a['tipo'] for a in alertas):
         aa = [a for a in alertas if a['tipo'] == tipo]
@@ -209,7 +209,7 @@ def analizar(clientes, plan, actual, anterior, docs, dias, suc, meta, seleccion=
         ids.update(cid for a in aa for cid in a.get('clientes_afectados', []))
         resumen.append({'tipo': tipo, 'alertas': len(aa), 'clientes': len(ids), **volumen([actual.get(cid, {}) for cid in ids])})
     return {'disponible': True, 'dias': dias, 'suc': suc, **meta, 'clientes': len(activos), 'alertas': alertas,
-            'resumen': resumen, 'localidades': sorted(locs, key=lambda r: (r['suc'], clave_localidad(r['loc']))), 'rutas': rutas, 'dias_carga': dias_carga,
+            'resumen': resumen, 'localidades': sorted(locs, key=lambda r: (clave_localidad(r['loc']), r['suc'])), 'rutas': rutas, 'dias_carga': dias_carga,
             'volumen': volumen([actual.get(c['id'], {}) for c in activos]),
             'anterior': volumen([anterior.get(c['id'], {}) for c in activos]),
             'rechazos': [{'suc': s, 'dia': d, 'motivo': m, 'bultos': round(v['bultos'], 2),

@@ -140,7 +140,7 @@ def resumen(clientes, incluir_inactivos=False):
         "anulados_con_dias": sum(1 for c in clientes if c["an"] and c["d"]),
         "distinto_erp": sum(1 for c in act if c["d"] != c["de"]),
         "pendientes_bees": sum(1 for c in act if c["pend"]),
-        "por_localidad": sorted(filas.values(), key=lambda f: (f["suc"], clave_localidad(f["loc"]))),
+        "por_localidad": sorted(filas.values(), key=lambda f: (clave_localidad(f["loc"]), f["suc"])),
     }
 
 

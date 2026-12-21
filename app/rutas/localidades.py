@@ -7,11 +7,12 @@ ORDEN_LOCALIDADES = (
     'LA LUCILA DEL MAR', 'COSTA AZUL', 'SAN BERNARDO DEL TUYU',
     'PARAJE PAVON', 'MAR DE AJO', 'NUEVA ATLANTIS',
 )
+ORDEN_POR_LOCALIDAD = {nombre: 12 - indice for indice, nombre in enumerate(ORDEN_LOCALIDADES)}
 
 
 def clave_localidad(value):
     nombre = normalizar_nombre(value)
-    return (ORDEN_LOCALIDADES.index(nombre) if nombre in ORDEN_LOCALIDADES else len(ORDEN_LOCALIDADES), nombre)
+    return (-ORDEN_POR_LOCALIDAD.get(nombre, -1), nombre)
 
 
 def normalizar_nombre(value):

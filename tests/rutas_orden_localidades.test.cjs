@@ -9,6 +9,13 @@ test('normaliza espacios y acentos; localidades adicionales quedan al final',()=
   assert.deepEqual(entrada.sort(vista.compararLocalidades),['GENERAL   LAVALLE','MAR DE AJÓ',' nueva atlantis ','DOLORES','ZARATE']);
 });
 
+test('el orden 12 a 0 prevalece sobre el nombre de la sucursal',()=>{
+  const filas=[{suc:'A',loc:'NUEVA ATLANTIS'},{suc:'Z',loc:'GENERAL LAVALLE'},
+    {suc:'A',loc:'DOLORES'},{suc:'B',loc:'MAR DE AJO'}];
+  assert.deepEqual(filas.sort(vista.compararFilasLocalidad).map(r=>r.loc),
+    ['GENERAL LAVALLE','MAR DE AJO','NUEVA ATLANTIS','DOLORES']);
+});
+
 test('resumen, revisión, efectividad y CSV mantienen el orden completo solicitado',()=>{
   const esperado=['GENERAL LAVALLE','SAN CLEMENTE DEL TUYU','LAS TONINAS','SANTA TERESITA',
     'MAR DEL TUYU','COSTA DEL ESTE','AGUAS VERDES','LA LUCILA DEL MAR','COSTA AZUL',
