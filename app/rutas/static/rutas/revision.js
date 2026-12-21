@@ -1,5 +1,6 @@
 /* Revisión de días de entrega: compara los días asignados con la facturación real y con la ubicación. */
 (function(root){
+  const vista = typeof module !== 'undefined' && module.exports ? require('./vista.js') : root.RutasVista;
   const DAYS = ['LU','MA','MI','JU','VI','SA'];
   const PATRONES = ['LUJU','MAVI','MISA','MAJU','MASA'];
   const MIN_COMPRAS = 4;       // compras mínimas para opinar sobre un cliente
@@ -163,8 +164,8 @@
       }
     }
     const peso = r => (r.motivos.includes('visita') ? 5 : 0) + (r.motivos.includes('fuera') ? 4 : 0) + (r.motivos.includes('aislado') ? 3 : 0) + (r.motivos.includes('sindias') ? 2 : 0) + (r.sugerido ? 1 : 0);
-    revisar.sort((a, b) => peso(b) - peso(a) || b.compras - a.compras);
-    filas.sort((a, b) => a.suc.localeCompare(b.suc) || b.clientes - a.clientes);
+    revisar.sort((a, b) => vista.compararFilasLocalidad(a,b) || peso(b) - peso(a) || b.compras - a.compras);
+    filas.sort(vista.compararFilasLocalidad);
     const conCompras = act.filter(c => c.d && V[c.id] && V[c.id].compras >= MIN_COMPRAS);
     const aciertos = conCompras.map(c => { const e = V[c.id].ent || {}, t = Object.values(e).reduce((a, b) => a + b, 0);
       return t ? DAYS.filter(d => c.d.includes(d)).reduce((s, d) => s + (e[d] || 0), 0) / t : 0; });

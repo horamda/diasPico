@@ -1,6 +1,16 @@
 /* Shared calculations: every card and map uses the same selected clients. */
 (function(root){
   const DAYS=['LU','MA','MI','JU','VI','SA'];
+  const ORDEN_LOCALIDADES=['GENERAL LAVALLE','SAN CLEMENTE DEL TUYU','LAS TONINAS',
+    'SANTA TERESITA','MAR DEL TUYU','COSTA DEL ESTE','AGUAS VERDES','LA LUCILA DEL MAR',
+    'COSTA AZUL','SAN BERNARDO DEL TUYU','PARAJE PAVON','MAR DE AJO','NUEVA ATLANTIS'];
+  const nombreLocalidad=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
+  function compararLocalidades(a,b){
+    a=nombreLocalidad(a);b=nombreLocalidad(b);
+    const posicion=n=>{const i=ORDEN_LOCALIDADES.indexOf(n);return i<0?ORDEN_LOCALIDADES.length:i;};
+    return posicion(a)-posicion(b)||a.localeCompare(b,'es');
+  }
+  const compararFilasLocalidad=(a,b)=>String(a.suc??'').localeCompare(String(b.suc??''))||compararLocalidades(a.loc,b.loc);
   function filtrar(clientes,{suc='TODAS',day='TODOS',q=''}={},extra=()=>true){
     const term=q.trim().toUpperCase();
     return clientes.filter(c=>(suc==='TODAS'||c.suc===suc)
@@ -27,9 +37,9 @@
       });
       const missing=new Map();
       for(const c of clientes)if(c.d.includes(day)&&!covered.has(JSON.stringify([c.suc,c.loc]))){const key=JSON.stringify([c.suc,c.loc]);if(!missing.has(key))missing.set(key,{loc:c.loc,suc:c.suc,n:0});missing.get(key).n++}
-      carga[day]={vehiculos,sin_camion:[...missing.values()].sort((a,b)=>a.loc.localeCompare(b.loc))};
+      carga[day]={vehiculos,sin_camion:[...missing.values()].sort(compararFilasLocalidad)};
     }
-    return {por_localidad:[...groups.values()].sort((a,b)=>a.suc.localeCompare(b.suc)||b.clientes-a.clientes),carga};
+    return {por_localidad:[...groups.values()].sort(compararFilasLocalidad),carga};
   }
   function indicadores(clientes, dias, ventas, efectividad) {
     const activos=clientes.filter(c=>!c.an), ids=new Set(activos.map(c=>c.id));
@@ -60,8 +70,8 @@
     const valores=r=>[r.clientes,r.sin_geo,r.sin_dias,...dias.map(d=>r[d]||0)];
     const totales=filas.reduce((a,r)=>a.map((n,i)=>n+valores(r)[i]),Array(3+dias.length).fill(0));
     const tabla=[['Sucursal','Localidad','Clientes','Sin ubicación','Sin días de entrega',...dias.map(d=>nombres[d])],
-      ...filas.map(r=>[r.suc,r.loc,...valores(r)]),['TOTAL','',...totales]];
+      ...[...filas].sort(compararFilasLocalidad).map(r=>[r.suc,r.loc,...valores(r)]),['TOTAL','',...totales]];
     return '\uFEFF'+tabla.map(r=>r.map(celda).join(';')).join('\r\n');
   }
-  const api={filtrar,resumir,indicadores,alertas,csvLocalidades};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RutasVista=api;
+  const api={filtrar,resumir,indicadores,alertas,csvLocalidades,compararLocalidades,compararFilasLocalidad,ORDEN_LOCALIDADES};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RutasVista=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

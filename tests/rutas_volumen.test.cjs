@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../app/rutas/static/rutas/mapa.js'), 'utf8');
-const context = vm.createContext({num: (n, d=0) => Number(n || 0).toFixed(d), esc: s => String(s)});
+const context = vm.createContext({RutasVista:require('../app/rutas/static/rutas/vista.js'), num: (n, d=0) => Number(n || 0).toFixed(d), esc: s => String(s)});
 vm.runInContext(source.slice(source.indexOf('const palletTexto'), source.indexOf('const RADIOS')) + '\nthis.api = {cargaVacia, sumarCarga, agregarVolumenAnalisis, volumenAnalisisHTML, csvVolumenAnalisis};', context);
 const api = context.api;
 test('carga suma promedios por compra en las tres unidades y conserva faltantes', () => {
@@ -47,7 +47,7 @@ test('recorrido con clientes y ventas renderiza las tres unidades sin bloquear e
   const clientes=[{id:1,suc:'A',loc:'Centro',d:'LU',an:false,lat:-36,lng:-57}];
   Object.assign(context,{$:element,baseSemana:()=>clientes,RutasVista:require('../app/rutas/static/rutas/vista.js'),
     DAYS:['LU'],DIASLARGO:{LU:'LUNES'},DAYNAME:{LU:'Lunes'},colorLoc:()=> '#123456',
-    venta:()=>({drop:10,drop_hl:1,drop_pallets:.1}),S:{suc:'TODAS',V:{},D:{plan:{vehiculos:[{id:1,nombre:'Camion',deposito:'A',color:'#123456',capacidad_clientes:5,plan:{LU:['Centro']}}]}}}});
+    venta:()=>({drop:10,drop_hl:1,drop_pallets:.1}),S:{suc:'TODAS',day:'LU',V:{},D:{plan:{vehiculos:[{id:1,nombre:'Camion',deposito:'A',color:'#123456',capacidad_clientes:5,plan:{LU:['Centro']}}]}}}});
   vm.runInContext(source.slice(source.indexOf('function matrizLocalidades('), source.indexOf('// ---------- revisi')),context);
   vm.runInContext('renderRec();',context);
   assert.match(element('p-rec').innerHTML,/10.0 b/);assert.match(element('p-rec').innerHTML,/1.00 HL/);assert.match(element('p-rec').innerHTML,/0.10 pallets/);

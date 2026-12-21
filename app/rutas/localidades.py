@@ -1,6 +1,18 @@
 """Relación operativa de localidades y sucursales indicada por logística."""
 import unicodedata
 
+ORDEN_LOCALIDADES = (
+    'GENERAL LAVALLE', 'SAN CLEMENTE DEL TUYU', 'LAS TONINAS',
+    'SANTA TERESITA', 'MAR DEL TUYU', 'COSTA DEL ESTE', 'AGUAS VERDES',
+    'LA LUCILA DEL MAR', 'COSTA AZUL', 'SAN BERNARDO DEL TUYU',
+    'PARAJE PAVON', 'MAR DE AJO', 'NUEVA ATLANTIS',
+)
+
+
+def clave_localidad(value):
+    nombre = normalizar_nombre(value)
+    return (ORDEN_LOCALIDADES.index(nombre) if nombre in ORDEN_LOCALIDADES else len(ORDEN_LOCALIDADES), nombre)
+
 
 def normalizar_nombre(value):
     value = ' '.join(str(value or '').upper().split())

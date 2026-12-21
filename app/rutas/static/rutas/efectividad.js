@@ -3,6 +3,7 @@
    Visita con venta: alguna venta (vendedor o BEES) después de la visita y hasta la visita siguiente,
    inclusive; la factura lleva la fecha de entrega, que es el día siguiente a la visita. */
 (function(root){
+  const vista = typeof module !== 'undefined' && module.exports ? require('./vista.js') : root.RutasVista;
   const DAYS = ['LU','MA','MI','JU','VI','SA'];
   const WD = ['DO','LU','MA','MI','JU','VI','SA'];          // índice de Date.getUTCDay()
   const DIA_MS = 864e5;
@@ -61,7 +62,7 @@
     const grupos = new Map();
     for (const r of filas) { const k = r.suc + '|' + r.loc; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); }
     const localidades = [...grupos].map(([k, rs]) => { const [s, loc] = k.split('|'); return {suc:s, loc, ...sumar(rs)}; })
-      .sort((a, b) => a.suc.localeCompare(b.suc) || b.clientes - a.clientes);
+      .sort(vista.compararFilasLocalidad);
     const porDia = DAYS.map(d => {
       const rs = filas.filter(r => r.porDia[d].visitas);
       const visitas = rs.reduce((t, r) => t + r.porDia[d].visitas, 0), efectivas = rs.reduce((t, r) => t + r.porDia[d].efectivas, 0);
@@ -89,7 +90,7 @@
             visitas, efectivas, pct:visitas ? efectivas / visitas : null};
         })};
     }).sort((a,b) => a.suc.localeCompare(b.suc) || a.ven.localeCompare(b.ven));
-    filas.sort((a, b) => a.pct - b.pct || b.visitas - a.visitas);
+    filas.sort((a, b) => vista.compararFilasLocalidad(a,b) || a.pct - b.pct || b.visitas - a.visitas);
     return {generado:new Date().toISOString(), desde:fechas.desde, hasta:fechas.hasta, suc,
       resumen:{...sumar(filas), sinVisitaDom:sinVisita.filter(c => (c.vis || '').includes('DO')).length,
         sinVisita:sinVisita.filter(c => !(c.vis || '').includes('DO')).length, activos:act.length},

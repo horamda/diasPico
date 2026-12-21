@@ -9,7 +9,7 @@ from statistics import median
 from . import dias as D
 from .db import Session
 from .models import CambioLog, Cliente, ClienteEntrega, Deposito, Localidad, Vehiculo
-from .localidades import normalizar_nombre, sucursal_entrega, SUCURSAL_POR_LOCALIDAD
+from .localidades import normalizar_nombre, sucursal_entrega, SUCURSAL_POR_LOCALIDAD, clave_localidad
 
 LEJOS_KM = 15            # distancia al centro de la localidad para marcar "ubicación a revisar"
 BEES_DDC_ID = "1369280004"
@@ -109,7 +109,7 @@ def plan_vista():
         if name not in locs:
             locs[name] = {'id': None, 'nombre': name, 'deposito': branch,
                           'deposito_id': deps[branch]['id'], 'lat': None, 'lng': None}
-    plan['localidades'] = sorted(locs.values(), key=lambda l: l['nombre'])
+    plan['localidades'] = sorted(locs.values(), key=lambda l: clave_localidad(l['nombre']))
     for vehicle in plan['vehiculos']:
         vehicle['deposito'] = normalizar_nombre(vehicle['deposito'])
         vehicle['plan'] = {day: list(dict.fromkeys(normalizar_nombre(l) for l in names))
@@ -140,7 +140,7 @@ def resumen(clientes, incluir_inactivos=False):
         "anulados_con_dias": sum(1 for c in clientes if c["an"] and c["d"]),
         "distinto_erp": sum(1 for c in act if c["d"] != c["de"]),
         "pendientes_bees": sum(1 for c in act if c["pend"]),
-        "por_localidad": sorted(filas.values(), key=lambda f: (f["suc"], -f["clientes"])),
+        "por_localidad": sorted(filas.values(), key=lambda f: (f["suc"], clave_localidad(f["loc"]))),
     }
 
 
@@ -165,7 +165,7 @@ def carga_por_dia(clientes, plan, incluir_inactivos=False):
         for c in act:
             if dia in c["d"] and (c['suc'], c["loc"]) not in cubiertas:
                 huerf[c["loc"]] += 1
-        res[dia] = {"vehiculos": vehs, "sin_camion": [{"loc": k, "n": v} for k, v in sorted(huerf.items())]}
+        res[dia] = {"vehiculos": vehs, "sin_camion": [{"loc": k, "n": v} for k, v in sorted(huerf.items(), key=lambda p: clave_localidad(p[0]))]}
     return res
 
 

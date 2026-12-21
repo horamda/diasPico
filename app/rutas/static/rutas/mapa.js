@@ -37,7 +37,7 @@ function agregarVolumenAnalisis(resultado, ventas, clientes) {
     }
     return {id:c.id, n:c.n, suc:c.suc, loc:c.loc, ...v};
   });
-  resultado.volumenLocalidades = [...localidades.values()];
+  resultado.volumenLocalidades = [...localidades.values()].sort(RutasVista.compararFilasLocalidad);
 }
 function volumenAnalisisHTML(r) {
   if (!r.volumen) return '';
@@ -85,7 +85,7 @@ function topLocalidades(list) {
     e.top = e.cs.slice(0, TOP.n); e.topPct = e.top.reduce((t, r) => t + r.pct, 0); e.nA = e.cs.filter(r => r.clase === 'A').length;
     e.top.forEach(r => rank.set(r.c.id, r)); grupos.push(e);
   }
-  grupos.sort((a, b) => String(a.suc).localeCompare(b.suc) || b.total - a.total);
+  grupos.sort(RutasVista.compararFilasLocalidad);
   return {grupos, rank};
 }
 let topLayer = null;
@@ -420,7 +420,7 @@ function zonasComparadas(list) {
     m.on('click', () => zoomLoc(loc));
     tagLayer.addLayer(m);
   }
-  S.compStats = stats.sort((a, b) => b.pct - a.pct || b.ajenos - a.ajenos || a.loc.localeCompare(b.loc));
+  S.compStats = stats.sort(RutasVista.compararFilasLocalidad);
 }
 
 // ---------- controles sobre el mapa ----------
@@ -512,7 +512,7 @@ function renderLegend(list) {
   }
   if (S.ver === 'loc') {
     const n = new Map(); list.forEach(c => { if (!c.an) n.set(c.loc, (n.get(c.loc)||0) + 1); });
-    body = [...n].sort((a,b) => b[1]-a[1]).map(([loc,k]) =>
+    body = [...n].sort((a,b) => RutasVista.compararLocalidades(a[0],b[0])).map(([loc,k]) =>
       `<button type="button" class="lg-loc" data-loc="${esc(loc)}"><i class="sw" style="background:${colorLoc(loc)}"></i><span>${esc(loc)}</span><b>${k}</b></button>`).join('')
       || '<p class="note">Sin clientes en la vista.</p>';
   } else if (S.ver === 'dias') {
@@ -538,7 +538,7 @@ function renderLegend(list) {
 }
 
 // ---------- paneles ----------
-function scope(){return visible()}
+function scope(){return [...visible()].sort(RutasVista.compararFilasLocalidad)}
 function csvLocalidades() {
   const rows = viewData.por_localidad;
   if (!rows.length) return;
@@ -623,15 +623,15 @@ function renderVen() {
   const tot = k => act.reduce((t, c) => t + (venta(c)?.[k] || 0), 0);
   const kp = [['',cnt('activo'),'activos',null],['warn',cnt('riesgo'),'en riesgo','riesgo'],
     ['bad',cnt('inactivo'),'inactivos (+45 días)','inactivo'],['',cnt('sin_compras'),'sin compras','sin_compras']];
-  const lista = (e, n) => act.filter(c => estadoDe(c) === e).sort((a, b) => (venta(b)?.bultos || 0) - (venta(a)?.bultos || 0)).slice(0, n);
-  const top = act.filter(venta).sort((a, b) => venta(b).bultos - venta(a).bultos).slice(0, 15);
+  const lista = (e, n) => act.filter(c => estadoDe(c) === e).sort((a, b) => (venta(b)?.bultos || 0) - (venta(a)?.bultos || 0)).slice(0, n).sort(RutasVista.compararFilasLocalidad);
+  const top = act.filter(venta).sort((a, b) => venta(b).bultos - venta(a).bultos).slice(0, 15).sort(RutasVista.compararFilasLocalidad);
   const tag = c => { const v = venta(c); return v ? `<span class="pill">${num(v.bultos_sem,1)} b/sem · ${num(v.hl_sem,2)} HL/sem · ${num(v.pallets_sem,2)} pallets/sem${v.bultos_sin_bxp ? '*' : ''}</span><span class="pill">${v.dias_sin} d</span>` : ''; };
   el.innerHTML = selector + `<p class="status">Ventas importadas del ${esc(S.V.desde)} al ${esc(S.V.hasta)} (${S.V.dias} días) · sin remitos ni comodatos · volumen de mercadería</p>
    <div class="vtot"><div title="Una compra por cliente y día · ${num(tot('comprobantes'))} comprobantes"><b>${num(tot('compras'))}</b><span>compras</span></div><div><b>${num(tot('bultos'))}</b><span>bultos</span></div><div><b>${num(tot('hl'),1)}</b><span>HL</span></div><div><b>${num(tot('pallets'),2)}${tot('bultos_sin_bxp') ? '*' : ''}</b><span>pallets equivalentes</span></div><div><b>${money(tot('neto'))}</b><span>venta neta</span></div></div>
    ${notaPallets}${tot('bultos_sin_bxp') ? `<p class="note">${num(tot('bultos_sin_bxp'),1)} bultos sin BxP.</p>` : ''}
    <div class="kpis">${kp.map(([c,n,l,f])=>`<button class="kpi ${c}" ${f?`data-f="${f}" aria-pressed="${S.flt===f}"`:'disabled style="cursor:default"'}><b>${n}</b><span>${l}</span></button>`).join('')}</div>
    <p class="note">Actividad al cierre de los datos: en riesgo si supera 2,5 veces su frecuencia histórica (mínimo 21 días); inactivo si supera 45 días. Frecuencia calculada sobre 120 días, independiente del período elegido. Sin compras cuenta la ventana seleccionada y puede incluir clientes activos.</p>
-   <h2>Mayor volumen</h2><div class="list">${top.map(c => itemHTML(c, `<span class="pill">${volumenTexto(venta(c))}</span>`)).join('') || '<p class="note">Sin datos.</p>'}</div>
+   <h2>Mayor volumen ? por localidad</h2><div class="list">${top.map(c => itemHTML(c, `<span class="pill">${volumenTexto(venta(c))}</span>`)).join('') || '<p class="note">Sin datos.</p>'}</div>
    <h2>En riesgo · mayor volumen primero</h2><div class="list">${lista('riesgo', 40).map(c => itemHTML(c, tag(c))).join('') || '<p class="note">Ninguno.</p>'}</div>
    <h2>Inactivos · mayor volumen primero</h2><div class="list">${lista('inactivo', 40).map(c => itemHTML(c, tag(c))).join('') || '<p class="note">Ninguno.</p>'}</div>`;
   el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.flt = S.flt===b.dataset.f ? null : b.dataset.f; render(); });
@@ -651,7 +651,7 @@ function matrizLocalidades(base) {
     const r = g.get(k); r.total++; if (!c.d) r.sin++;
     for (const d of DAYS) if (c.d.includes(d)) { r[d]++; r.carga[d] = sumarCarga(r.carga[d] || cargaVacia(), venta(c)); }
   }
-  return [...g.values()].sort((a, b) => a.suc.localeCompare(b.suc) || b.total - a.total || a.loc.localeCompare(b.loc));
+  return [...g.values()].sort(RutasVista.compararFilasLocalidad);
 }
 function renderRec() {
   const DAYS=compActivo()?S.cdias:S.day==='TODOS'?RutasEfectividad.DAYS:[S.day];
@@ -675,7 +675,7 @@ function renderRec() {
         const volumen = info.paradas.reduce((t, p) => { const cargaLoc = matrizIdx.get(v.deposito + '|' + p.loc)?.carga[d]; for (const k of Object.keys(t)) t[k] += cargaLoc?.[k] || 0; return t; }, cargaVacia());
         return `<td class="rec-cell${exceso ? ' exceso' : ''}" data-dia="${d}" data-locs="${esc(info.paradas.map(p => p.loc).join('|'))}" tabindex="0"
           title="${esc(v.nombre)} · ${DAYNAME[d]}: ${info.total} clientes${v.capacidad_clientes ? ' de ' + v.capacidad_clientes + ' de tope' : ''}${S.V ? ' · ~' + volumenTexto(volumen) : ''}. Tocá para verlo en el mapa.">
-          <div class="rec-locs">${info.paradas.map(p => `<span><i class="sw" style="background:${colorLoc(p.loc)}"></i>${esc(p.loc)}<b>${p.n}</b>${p.compartida ? '<em title="Localidad compartida con otro vehículo el mismo día">⇄</em>' : ''}</span>`).join('')}</div>
+          <div class="rec-locs">${[...info.paradas].sort(RutasVista.compararFilasLocalidad).map(p => `<span><i class="sw" style="background:${colorLoc(p.loc)}"></i>${esc(p.loc)}<b>${p.n}</b>${p.compartida ? '<em title="Localidad compartida con otro vehículo el mismo día">⇄</em>' : ''}</span>`).join('')}</div>
           <div class="rec-tot">${info.total} clientes${S.V ? volumenCelda(volumen) : ''}</div></td>`;
       }).join('');
       filas += `<tr><td class="rec-dep">${v.deposito !== dep ? esc(v.deposito) : ''}</td><td class="rec-veh"><i class="sw" style="background:${esc(v.color)}"></i>${esc(v.nombre)}${v.patente ? `<small>${esc(v.patente)}</small>` : ''}</td>${celdas}</tr>`;
@@ -731,7 +731,7 @@ function renderRev() {
   if (!R) {
     el.innerHTML = head + `<div class="empty rec-empty"><b>Todavía no se generó el análisis.</b><p>Elegí el período de ventas y tocá <b>Generar análisis</b>. Se evalúan los clientes activos de la sucursal elegida.</p></div>`;
   } else {
-    const s = R.resumen, lista = revClientes(), locs = [...new Set(R.clientes.map(r => r.loc))].sort();
+    const s = R.resumen, lista = revClientes(), locs = [...new Set(R.clientes.map(r => r.loc))].sort(RutasVista.compararLocalidades);
     const kp = [['', s.activos, 'clientes activos', ''], ['', pct(s.acierto), `factura en su día (${s.evaluadosAcierto} con 4+ compras)`, ''],
       ['bad', s.sinDias, 'sin días', 'sindias'], ['bad', s.fuera, 'factura fuera de su día', 'fuera'],
       ['bad', s.visita, 'cargado el día de visita, no de entrega', 'visita'], ['warn', s.aislados, 'distinto a sus vecinos', 'aislado'], ['warn', s.frecuencia, '2 días y compra < cada 2 semanas', 'frecuencia']];
@@ -817,7 +817,7 @@ function informeRevision() {
     <table><thead><tr><th>Sucursal</th><th>Localidad</th>${D.map(d => `<th class="n">${d}</th>`).join('')}<th class="n">En su día</th><th class="n">Zonas superpuestas</th></tr></thead><tbody>
     ${R.localidades.map(f => { const mx = Math.max(...D.map(d => f.reales[d])); return `<tr><td>${esc(f.suc)}</td><td>${esc(f.loc)}</td>${D.map(d => `<td class="n ${f.sinDias < f.clientes && !f.asig[d] && f.reales[d] >= Math.max(3, .25 * mx) ? 'falta' : ''}">${f.reales[d] >= .5 ? Math.round(f.reales[d]) : '·'} <span class="m">/ ${f.asig[d]}</span></td>`).join('')}<td class="n">${pct(f.acierto)}</td><td class="n">${f.superp ? f.superp.pct + '%' : '—'}</td></tr>`; }).join('')}</tbody></table>
     <p class="m">Cada celda: compras por semana según fecha de comprobantes / clientes con ese día asignado. No confirma entregas físicas. En rojo, facturación sin clientes asignados.</p>
-    ${sinDias.size ? `<h2>Clientes sin días: días sugeridos según la facturación</h2><table><thead><tr><th>Localidad</th><th>Sugerencia (clientes)</th></tr></thead><tbody>${[...sinDias].sort((a, b) => [...b[1].values()].reduce((x, y) => x + y) - [...a[1].values()].reduce((x, y) => x + y)).map(([k, m]) => `<tr><td>${esc(k)}</td><td>${[...m].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${esc(p)}: <b>${n}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${sinDias.size ? `<h2>Clientes sin días: días sugeridos según la facturación</h2><table><thead><tr><th>Localidad</th><th>Sugerencia (clientes)</th></tr></thead><tbody>${[...sinDias].sort((a, b) => RutasVista.compararLocalidades(a[0], b[0])).map(([k, m]) => `<tr><td>${esc(k)}</td><td>${[...m].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${esc(p)}: <b>${n}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>Clientes a revisar (día de visita cargado como entrega, factura fuera de su día o distinto a sus vecinos)${top.length === 80 ? ' · primeros 80' : ''}</h2>
     ${top.length ? `<table><thead><tr><th>Cliente</th><th>Localidad</th><th>Entrega actual</th><th>Visita</th><th>Sugerido</th><th>Factura en</th><th>Vecinos</th><th class="n">En su día</th><th class="n">Compras</th></tr></thead><tbody>${top.map(r => `<tr><td>#${r.id} ${esc(r.n)}</td><td>${esc(r.loc)}</td><td>${r.actual || '—'}</td><td>${r.visita || '—'}</td><td><b>${r.sugerido || '—'}</b></td><td>${r.factura || '—'}</td><td>${r.vecinos || '—'}</td><td class="n">${pct(r.acierto)}</td><td class="n">${r.compras}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguno.</p>'}
     <p class="m" style="margin-top:18px">La fecha de factura se toma como día de entrega. Pedidos extra o urgentes pueden aparecer fuera del día asignado, por eso los porcentajes son una referencia. El listado completo está en el CSV.</p>
@@ -841,7 +841,7 @@ function descargarCsv(vehs, carga, filasM) {
   const lineas = [['DEPOSITO', 'VEHICULO', ...DAYS.map(d => DIASLARGO[d])].join(';')];
   for (const v of vehs) lineas.push([v.deposito, v.nombre, ...DAYS.map(d => {
     const i = carga[d].vehiculos.find(x => x.id === v.id);
-    return i && i.paradas.length ? i.paradas.map(p => `${p.loc} (${p.n})`).join(' / ') : '-';
+    return i && i.paradas.length ? [...i.paradas].sort(RutasVista.compararFilasLocalidad).map(p => `${p.loc} (${p.n})`).join(' / ') : '-';
   })].map(q).join(';'));
   lineas.push('', ['SUCURSAL', 'LOCALIDAD', ...DAYS.map(d => DIASLARGO[d]), 'CLIENTES', 'SIN DIAS'].join(';'));
   for (const r of filasM) lineas.push([r.suc, r.loc, ...DAYS.map(d => r[d]), r.total, r.sin].map(q).join(';'));
@@ -885,7 +885,7 @@ function renderEfe() {
   if (!R) {
     el.innerHTML = head + `<div class="empty rec-empty"><b>Todavía no se calculó.</b><p>Se toman las visitas de todas las semanas según los días de visita del maestro (no hay registro de visitas reales) y se cruzan con los días en que el cliente compró.</p></div>`;
   } else {
-    const s = R.resumen, lista = efeClientes(), locs = [...new Set(R.clientes.map(r => r.loc))].sort(), otraSuc = R.suc !== S.suc;
+    const s = R.resumen, lista = efeClientes(), locs = [...new Set(R.clientes.map(r => r.loc))].sort(RutasVista.compararLocalidades), otraSuc = R.suc !== S.suc;
     const kp = [['', s.clientes, 'clientes con visita', ''], ['', num(s.visitas), 'visitas en el período', ''], ['', num(s.efectivas), 'visitas con venta', ''],
       [efeCls(s.pct), pct(s.pct), 'efectividad de visita', ''], ['', pct(s.semPct), 'semanas con compra', ''], ['', pct(s.bees), 'de las ventas por BEES', ''],
       ['bad', s.ceros, 'sin ninguna venta', 'cero'], ['warn', s.bajos, 'con menos de 25%', 'bajo']];
