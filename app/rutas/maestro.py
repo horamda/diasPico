@@ -1,8 +1,8 @@
 """Read the portal master; preserve decisions made by delivery planners."""
-import math
 from collections import defaultdict
 from datetime import datetime
 from app.database import pg_cursor
+from app.utils.coordenadas import coordenadas_precisas
 from .db import Session
 from .models import Cliente, ClienteEntrega, Deposito, Localidad, SyncLog
 from .localidades import normalizar_nombre, SUCURSAL_POR_LOCALIDAD
@@ -24,14 +24,7 @@ def leer_maestro():
 
 
 def coordenadas(row):
-    for x, y in [('coord_x_entrega', 'coord_y_entrega'), ('coord_x', 'coord_y')]:
-        try:
-            lng, lat = (float(str(row[k]).replace(',', '.')) for k in (x, y))
-            if math.isfinite(lat) and math.isfinite(lng) and -41.5 < lat < -33 and -63.5 < lng < -56:
-                return lat, lng
-        except (KeyError, TypeError, ValueError):
-            pass
-    return None, None
+    return coordenadas_precisas(row, area_rutas=True) or (None, None)
 
 
 def cliente_activo(row):

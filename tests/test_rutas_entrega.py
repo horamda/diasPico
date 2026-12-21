@@ -58,7 +58,7 @@ def test_auth_and_module_permission(app, monkeypatch):
     assert not app.extensions['rutas_db']['ready']
 
 
-def test_refresh_preserves_planning_and_uses_delivery_coords(app):
+def test_refresh_preserves_planning_and_uses_most_precise_coords(app):
     seed(app)
     c = app.test_client()
     assert c.get('/rutas/api/datos').json['clientes'][0]['d'] == ''
@@ -68,7 +68,7 @@ def test_refresh_preserves_planning_and_uses_delivery_coords(app):
     with app.app_context():
         actualizar_desde_maestro('refresh', source(descripcion='Nombre nuevo', coord_x_entrega='-58', coord_y_entrega='-36'))
         cli = Session().get(Cliente,123)
-        assert cli.lat == -36
+        assert (cli.lat, cli.lng) == (-36.31, -57.68)
         assert cli.entrega.dias == 'LUJU'
         assert cli.entrega.nota == 'Portón'
         assert cli.entrega.lat == -36.32

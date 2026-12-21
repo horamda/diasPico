@@ -10,10 +10,14 @@ import io
 import json
 import math
 import os
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from statistics import median
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.utils.coordenadas import coordenadas_precisas
 
 
 def par(x, y):
@@ -62,7 +66,8 @@ def planificar(rows, clientes, rutas, geografia, manuales):
         cid = r['Cliente'].strip()
         base, eb = par(r['Coord X'], r['Coord Y'])
         entrega, ee = par(r['Coord X de entrega'], r['Coord Y de entrega'])
-        destino = entrega or base
+        destino = coordenadas_precisas(dict(coord_x=r['Coord X'], coord_y=r['Coord Y'],
+            coord_x_entrega=r['Coord X de entrega'], coord_y_entrega=r['Coord Y de entrega']), area_rutas=True)
         resumen['con_coordenadas_utilizables' if destino else 'sin_coordenadas_utilizables'] += 1
         fila = dict(cliente=cid, localidad=r.get('Descripcion localidad', ''), estado_base=eb, estado_entrega=ee,
                     latitud=destino[0] if destino else '', longitud=destino[1] if destino else '',
@@ -84,9 +89,7 @@ def planificar(rows, clientes, rutas, geografia, manuales):
                 nuevos[x], nuevos[y] = str(p[1]), str(p[0])
         if any(nuevos[k] != old[k] for k in nuevos):
             cambios.append(dict(tabla='clientes', id=cid, antes={k:old[k] for k in nuevos}, despues=nuevos))
-        pb = par(nuevos['coord_x'], nuevos['coord_y'])[0]
-        pe = par(nuevos['coord_x_entrega'], nuevos['coord_y_entrega'])[0]
-        target_rt, target_geo = pe or pb, pb or pe
+        target_rt = target_geo = coordenadas_precisas(nuevos, area_rutas=True)
         rt = rutas.get(cid)
         if rt and (rt['lat'], rt['lng']) != target_rt:
             cambios.append(dict(tabla='rt_cliente', id=cid, antes={'lat':rt['lat'], 'lng':rt['lng']},
@@ -123,7 +126,7 @@ def planificar(rows, clientes, rutas, geografia, manuales):
 
 def main():
     import psycopg2
-    from psycopg2.extras import RealDictCursor
+    from psycopg2.extras import RealDictCursor, execute_values
     from dotenv import load_dotenv
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archivo', type=Path)
@@ -157,19 +160,21 @@ def main():
                 w = csv.DictWriter(f,fieldnames=list(detalle[0]),delimiter=';')
                 w.writeheader(); w.writerows(detalle)
             if args.apply:
-                for c in cambios:
-                    d, cid = c['despues'], c['id']
-                    if c['tabla'] == 'clientes':
-                        cur.execute('UPDATE clientes SET coord_x=%s,coord_y=%s,coord_x_entrega=%s,coord_y_entrega=%s WHERE cliente=%s',
-                                    (d['coord_x'],d['coord_y'],d['coord_x_entrega'],d['coord_y_entrega'],cid))
-                    elif c['tabla'] == 'rt_cliente':
-                        cur.execute('UPDATE rt_cliente SET lat=%s,lng=%s WHERE id_cliente=%s',(d['lat'],d['lng'],int(cid)))
-                    else:
-                        cur.execute('''INSERT INTO cliente_geografia (cliente_id,latitud,longitud,localidad,sucursal,updated_at)
-                          VALUES (%s,%s,%s,%s,%s,NOW()) ON CONFLICT (cliente_id) DO UPDATE
-                          SET latitud=EXCLUDED.latitud,longitud=EXCLUDED.longitud,updated_at=NOW()''',
-                                    (cid,d['latitud'],d['longitud'],d['localidad'],d['sucursal']))
-                    if cur.rowcount != 1:
+                consultas = {
+                    'clientes': ('''UPDATE clientes c SET coord_x=v.x,coord_y=v.y,coord_x_entrega=v.ex,coord_y_entrega=v.ey
+                        FROM (VALUES %s) AS v(id,x,y,ex,ey) WHERE c.cliente=v.id RETURNING c.cliente''',
+                        lambda c: (c['id'], *(c['despues'][k] for k in ('coord_x','coord_y','coord_x_entrega','coord_y_entrega')))),
+                    'rt_cliente': ('''UPDATE rt_cliente c SET lat=v.lat,lng=v.lng
+                        FROM (VALUES %s) AS v(id,lat,lng) WHERE c.id_cliente=v.id RETURNING c.id_cliente''',
+                        lambda c: (int(c['id']),c['despues']['lat'],c['despues']['lng'])),
+                    'cliente_geografia': ('''INSERT INTO cliente_geografia (cliente_id,latitud,longitud,localidad,sucursal)
+                        VALUES %s ON CONFLICT (cliente_id) DO UPDATE SET latitud=EXCLUDED.latitud,
+                        longitud=EXCLUDED.longitud,updated_at=NOW() RETURNING cliente_id''',
+                        lambda c: (c['id'], *(c['despues'][k] for k in ('latitud','longitud','localidad','sucursal')))),
+                }
+                for tabla, (query, valores) in consultas.items():
+                    lote = [valores(c) for c in cambios if c['tabla'] == tabla]
+                    if lote and len(execute_values(cur, query, lote, page_size=500, fetch=True)) != len(lote):
                         raise RuntimeError('La cantidad actualizada no coincide con el plan')
         resumen['aplicado'] = args.apply
         (out/'resumen.json').write_text(json.dumps(resumen,ensure_ascii=False,indent=2),encoding='utf-8')

@@ -26,6 +26,7 @@ from app.services.articulos_svc import ensure_articulos_table
 from app.services.transportes_svc import ensure_transportes_table
 from app.services.ventas_svc import ensure_ventas_detalle_table
 from app.utils.coerce import to_date, to_dec, to_int, to_time
+from app.utils.coordenadas import coordenadas_precisas
 from app.utils.col_maps import (
     _norm_header,
     map_headers,
@@ -1171,16 +1172,7 @@ def _coord_to_float(value) -> float | None:
 
 
 def _coord_pair(row: dict) -> tuple[float, float] | None:
-    # GIS convention: X = longitude, Y = latitude.
-    lon = _coord_to_float(row.get('coord_x') or row.get('coord_x_entrega'))
-    lat = _coord_to_float(row.get('coord_y') or row.get('coord_y_entrega'))
-    if lat is None or lon is None:
-        return None
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        return None
-    if lat == 0 and lon == 0:
-        return None
-    return lat, lon
+    return coordenadas_precisas(row)
 
 
 def _is_cliente_activo_row(row: dict) -> bool:

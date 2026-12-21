@@ -20,10 +20,10 @@ class CoordenadasTest(unittest.TestCase):
         cambios,_,res = coords.planificar([r],{'1':old},{'1':{'lat':None,'lng':None}}, {}, {'1':{'lat':-36.9,'lng':-56.9}})
         self.assertEqual([c['tabla'] for c in cambios],['rt_cliente','cliente_geografia'])
         self.assertEqual(cambios[0]['despues'],{'lat':-36.8,'lng':-56.8})
-        self.assertEqual(cambios[1]['despues']['latitud'],-36.7)
+        self.assertEqual(cambios[1]['despues']['latitud'],-36.8)
         self.assertEqual(res['correcciones_manuales'],1)
         rutas={'1':{'lat':-36.8,'lng':-56.8}}
-        geo={'1':{'latitud':-36.7,'longitud':-56.7}}
+        geo={'1':{'latitud':-36.8,'longitud':-56.8}}
         self.assertEqual(coords.planificar([r],{'1':old},rutas,geo,{})[0],[])
         r['Coord X']='0';r['Coord Y']='0';r['Coord X de entrega']='0';r['Coord Y de entrega']='0'
         self.assertEqual(coords.planificar([r],{'1':old},rutas,geo,{})[0],[])
