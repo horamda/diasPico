@@ -8,14 +8,12 @@ mes del detalle diario también limita su exportación.
 
 `GET /api/v1/integracion/logistica/litro-retornable`
 
-Autenticación existente de integración: `X-API-Key` o `Authorization: Bearer`.
-Se admite `LOGISTICS_INTEGRATION_API_KEY` o `INTEGRATION_API_KEY`, configuradas
-en el servidor. Guardar la clave en el backend de la aplicación consumidora;
-no incorporarla al JavaScript del navegador ni a la URL.
+Endpoint público de solo lectura: no requiere sesión, API key ni encabezado
+Authorization. La respuesta contiene el reporte agregado; no permite modificar
+datos. Los demás endpoints de integración mantienen su autenticación.
 
 ```bash
 curl --get 'https://web-production-f968ec.up.railway.app/api/v1/integracion/logistica/litro-retornable' \
-  --header "X-API-Key: $LOGISTICS_API_KEY" \
   --data-urlencode 'desde=2026-01-01' \
   --data-urlencode 'hasta=2026-12-21' \
   --data-urlencode 'sucursal=TODAS' \
@@ -64,8 +62,8 @@ y otros tipos. Incluye líneas sin cargo dentro de facturas/preventas.
 Se conservan fracciones y signos. No se descuentan nuevamente notas de crédito
 ni se infieren entregas reales. La fecha es la del movimiento registrado.
 
-Errores: `400` parámetros inválidos; `401` clave ausente/inválida;
-`503` integración sin clave configurada; `500` fallo de consulta.
+Errores: `400` parámetros inválidos; `405` método de escritura no permitido;
+`500` fallo de consulta.
 
 El panel consulta `/api/articulos/litro-retornable` con sesión del portal;
-no necesita exponer la clave externa. Ambos endpoints usan el mismo cálculo.
+la otra aplicación usa el endpoint público. Ambos endpoints usan el mismo cálculo.

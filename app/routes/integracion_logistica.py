@@ -137,6 +137,9 @@ def _error(message: str, status: int, code: str):
 
 @bp.before_request
 def require_integration_api_key():
+    # Reporte agregado de solo lectura, publicado sin clave por decisión del usuario.
+    if request.endpoint == 'integracion_logistica_v1.litro_retornable':
+        return None
     accepted_keys = [
         str(current_app.config.get(name) or "").strip()
         for name in ("LOGISTICS_INTEGRATION_API_KEY", "INTEGRATION_API_KEY")

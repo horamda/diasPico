@@ -57,15 +57,12 @@ def app():
     return a
 
 
-def test_integracion_requiere_clave_y_reutiliza_mismo_reporte(app,monkeypatch):
+def test_reporte_publico_sin_clave_reutiliza_mismo_reporte(app,monkeypatch):
     url='/api/v1/integracion/logistica/litro-retornable'
     calls=[]
     monkeypatch.setattr(svc,'get_reporte',lambda **kw:calls.append(kw) or {'diario':[]})
     c=app.test_client()
-    assert c.get(url).status_code==401
-    assert c.get(url,headers={'X-API-Key':'incorrecta'}).status_code==401
-    assert calls==[]
-    for headers in ({'X-API-Key':'test-key'},{'Authorization':'Bearer test-key'}):
+    for headers in ({},{'X-API-Key':'incorrecta'},{'Authorization':'Bearer test-key'}):
         r=c.get(url+'?desde=2026-01-01&hasta=2026-12-21&sucursal=2&calibre=1000',headers=headers)
         assert r.status_code==200
         assert r.headers['Cache-Control']=='no-store'
@@ -83,11 +80,19 @@ def test_panel_requiere_sesion_y_no_admite_api_key(app,monkeypatch):
 
 def test_errores_de_parametros_no_son_500(app):
     c=app.test_client()
-    r=c.get('/api/v1/integracion/logistica/litro-retornable?calibre=500',headers={'X-API-Key':'test-key'})
+    r=c.get('/api/v1/integracion/logistica/litro-retornable?calibre=500')
     assert r.status_code==400
     assert r.json['codigo']=='invalid_request'
 
 
-def test_integracion_no_configurada(app):
+def test_reporte_publico_funciona_sin_configurar_claves(app,monkeypatch):
+    monkeypatch.setattr(svc,'get_reporte',lambda **kw:{'diario':[]})
     app.config['INTEGRATION_API_KEY']=None
-    assert app.test_client().get('/api/v1/integracion/logistica/litro-retornable').status_code==503
+    assert app.test_client().get('/api/v1/integracion/logistica/litro-retornable').status_code==200
+
+
+def test_otros_endpoints_conservan_autenticacion_y_reporte_no_admite_escritura(app):
+    c=app.test_client()
+    assert c.get('/api/v1/integracion/logistica/pedidos').status_code==401
+    for method in ('post','put','patch','delete'):
+        assert getattr(c,method)('/api/v1/integracion/logistica/litro-retornable',headers={'X-API-Key':'test-key'}).status_code==405
