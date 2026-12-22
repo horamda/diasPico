@@ -5,9 +5,27 @@ from flask import Blueprint, jsonify, request
 
 from app.services import articulos_svc
 from app.database import pg_cursor
+from app.routes.portal import login_required
 
 
 bp = Blueprint('articulos', __name__, url_prefix='/api/articulos')
+
+
+@bp.get('/litro-retornable')
+@login_required
+def litro_retornable():
+    from app.services.litro_retornable_svc import get_reporte
+    from flask import current_app
+    try:
+        result = get_reporte(**{k:request.args[k] for k in ('desde','hasta','sucursal','empresa_id','calibre') if k in request.args})
+        response = jsonify(result)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    except Exception:
+        current_app.logger.exception('Error al consultar litro retornable')
+        return jsonify(error='No se pudo consultar el reporte de litro retornable.'),500
 
 
 @bp.get('/count')

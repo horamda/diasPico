@@ -4963,7 +4963,7 @@ async function guardarVariablePlanificacion() {
 function switchTab(t, el) {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
   el.classList.add('active');
-  ['kpis', 'historico', 'venta-dia', 'venta-anual', 'comparativo', 'experiencia', 'dotacion', 'analisis', 'dropsize', 'ceq', 'planificacion', 'operaciones', 'simulador', 'calibres', 'upload', 'config', 'ayuda'].forEach(x => {
+  ['kpis', 'historico', 'venta-dia', 'venta-anual', 'comparativo', 'experiencia', 'dotacion', 'analisis', 'dropsize', 'ceq', 'planificacion', 'operaciones', 'simulador', 'calibres', 'litro-retornable', 'upload', 'config', 'ayuda'].forEach(x => {
     const el2 = document.getElementById('tab-' + x);
     if (el2) el2.style.display = x === t ? '' : 'none';
   });
@@ -4975,6 +4975,7 @@ function switchTab(t, el) {
   if (t === 'dotacion')    loadDotacion();
   if (t === 'analisis')    { loadAnalisisHl(); loadRechazosRankings(); }
   if (t === 'calibres')    loadCalibres();
+  if (t === 'litro-retornable') window.LitroRetornable.cargar();
   if (t === 'dropsize')  {
     if (document.getElementById('dropSucursal')) document.getElementById('dropSucursal').value = getSuc();
     if (document.getElementById('dropMes')) {

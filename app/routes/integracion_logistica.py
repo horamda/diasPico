@@ -21,6 +21,21 @@ MAX_LIMIT = 1000
 MAX_LIMIT_WITH_CLIENTS = 200
 
 
+@bp.get('/litro-retornable')
+def litro_retornable():
+    from app.services.litro_retornable_svc import get_reporte
+    try:
+        result = get_reporte(**{k:request.args[k] for k in ('desde','hasta','sucursal','empresa_id','calibre') if k in request.args})
+        response = jsonify(result)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except ValueError as exc:
+        return _error(str(exc),400,'invalid_request')
+    except Exception:
+        current_app.logger.exception('Error en integración de litro retornable')
+        return _error('No se pudo consultar el reporte de litro retornable.',500,'integration_query_failed')
+
+
 @bp.get('/pedidos')
 def pedidos():
     try:

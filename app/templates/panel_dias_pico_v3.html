@@ -539,6 +539,7 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
       <div class="tab" onclick="switchTab('operaciones',this)">Operaciones</div>
       <div class="tab" onclick="switchTab('simulador',this)">Simulador</div>
       <div class="tab" onclick="switchTab('calibres',this)">Calibres</div>
+      <div class="tab" onclick="switchTab('litro-retornable',this)">Litro retornable</div>
       <div class="tab" onclick="switchTab('upload',this)">Cargar datos</div>
       <div class="tab" onclick="switchTab('config',this)">Configuración</div>
       <div class="tab" onclick="switchTab('ayuda',this)">Ayuda</div>
@@ -1311,6 +1312,36 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
   </div>
 
   <!-- TAB UPLOAD -->
+  <div id="tab-litro-retornable" style="display:none">
+    <div class="sec">Cajones de litro retornable</div>
+    <p>Ventas por día, mes y sucursal. Un cajón equivale a 12 botellas; un bulto de 6 equivale a medio cajón.</p>
+    <form id="lrFiltros" class="lr-filtros">
+      <label>Desde <input id="lrDesde" type="date"></label>
+      <label>Hasta <input id="lrHasta" type="date"></label>
+      <label>Sucursal <select id="lrSucursal"><option value="TODAS">Todas las sucursales</option></select></label>
+      <label>Calibre <select id="lrCalibre"><option value="litro">Litro retornable · 970, 985 y 1.000 ml</option><option value="1000">Solo 1.000 ml retornable</option></select></label>
+      <button class="btn primary" type="submit">Consultar</button>
+      <button class="btn" id="lrHistorial" type="button">Todo el historial</button>
+    </form>
+    <p id="lrEstado" role="status" aria-live="polite"></p>
+    <div id="lrResultado"></div>
+  </div>
+  <style>
+    #tab-litro-retornable .lr-filtros{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}
+    #tab-litro-retornable label{display:flex;flex-direction:column;gap:5px;font-size:12px}
+    #tab-litro-retornable input,#tab-litro-retornable select{padding:8px;background:var(--surf2);color:var(--txt);border:1px solid var(--brd);border-radius:5px}
+    #tab-litro-retornable .lr-kpis{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+    #tab-litro-retornable .lr-kpis>div{flex:1;min-width:150px;padding:16px;background:var(--surf2);border:1px solid var(--brd);border-radius:8px}
+    #tab-litro-retornable .lr-kpis strong{display:block;font-size:25px;margin-top:7px}
+    #tab-litro-retornable .lr-cabecera{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:24px 0 10px}
+    #tab-litro-retornable .lr-tabla{overflow:auto;max-height:520px;border:1px solid var(--brd);border-radius:8px}
+    #tab-litro-retornable table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+    #tab-litro-retornable th,#tab-litro-retornable td{padding:10px 14px;border-bottom:1px solid var(--brd);text-align:right}
+    #tab-litro-retornable th{position:sticky;top:0;background:var(--surf2)}
+    #tab-litro-retornable th:first-child,#tab-litro-retornable td:first-child,#tab-litro-retornable th:nth-child(2),#tab-litro-retornable td:nth-child(2){text-align:left}
+    #tab-litro-retornable details{margin:20px 0;color:var(--muted)}
+  </style>
+
   <div id="tab-upload" style="display:none">
     <div class="upload-panel">
       <div class="upload-hdr" onclick="toggleUpload()">
@@ -2159,7 +2190,8 @@ input[type=file]{font-size:11px;color:var(--txt);background:var(--surf2);border:
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=20261215-comprobantes"></script>
+<script src="/static/litro_retornable.js?v=20261222-1"></script>
+<script src="/static/app.js?v=20261222-litro"></script>
 <script src="/static/simulador_logistico.js?v=20260524-1"></script>
 
 </body>
