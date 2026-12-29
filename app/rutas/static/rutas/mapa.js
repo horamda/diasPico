@@ -237,7 +237,7 @@ function zoomLoc(loc){
   if(!pts.length){toast(`${loc}: sin clientes geolocalizados en la vista.`,true);return}
   map.fitBounds(pts.map(c=>[c.lat,c.lng]),{padding:[50,50],maxZoom:15});
   S.foco=loc; drawZonas(visible());
-  clearTimeout(zoomLoc.t); zoomLoc.t=setTimeout(()=>{S.foco=null;if(S.D)drawZonas(visible())},2500);
+  clearTimeout(zoomLoc.t); zoomLoc.t=setTimeout(()=>{S.foco=null;if(S.D)drawZonas(visible())},6000);
 }
 
 function colorDe(c, sd) {
@@ -355,14 +355,9 @@ function drawZonas(list) {
     if (!x.pts.length) continue;
     const col = colorLoc(x.loc), foco = S.foco === x.loc;
     if (zonas || foco) {
-      const h = hull(x.pts), style = {pane:'zonas', color:col, weight:foco?3.5:2, opacity:.95, fillColor:col,
-        fillOpacity:foco?.28:.13, dashArray:foco?null:'6 5', interactive:false};
-      if (h.length >= 3) zonaLayer.addLayer(L.polygon(h, style));
-      else {
-        const lat = x.pts.reduce((t,p)=>t+p[0],0)/x.pts.length, lng = x.pts.reduce((t,p)=>t+p[1],0)/x.pts.length;
-        const r = Math.max(450, ...x.pts.map(p => map.distance([lat,lng], p) + 350));
-        zonaLayer.addLayer(L.circle([lat,lng], {...style, radius:r}));
-      }
+      const style = {pane:'zonas', color:col, weight:foco?2.5:1.5, opacity:.85, fillColor:col,
+        fillOpacity:foco?.12:.08, dashArray:foco?null:'6 5', interactive:false};
+      for(const polygon of RutasZonas.contornos(x.pts))zonaLayer.addLayer(L.polygon(polygon,style));
     }
     const norte = Math.max(...x.pts.map(p => p[0])), lng = x.pts.reduce((t,p)=>t+p[1],0)/x.pts.length;
     const m = L.marker([norte + .0035, lng], {keyboard:false, riseOnHover:true, icon:L.divIcon({className:'loc-tag-wrap', iconSize:null,
@@ -609,7 +604,7 @@ function renderPen() {
 }
 function renderExp(){
   $('p-exp').innerHTML=`<h2>Rutas de entrega · Solo consulta</h2><p>${scope().length} clientes · ${S.day==='TODOS'?'Semana':DAYNAME[S.day]} · ${esc(S.suc==='TODAS'?'Todas las sucursales':S.suc)}</p>
-   <p class="note">Al elegir un día, cada localidad con entregas se sombrea con su color y muestra cuántos clientes tiene. Tocá la etiqueta para acercarte.</p>
+   <p class="note">Al elegir un día, cada localidad con entregas se sombrea con su color y muestra cuántos clientes tiene. Tocá la etiqueta para acercarte. El contorno aproxima la distribución de clientes: separa grupos alejados y agrega un margen de 50 metros. No representa límites oficiales ni sigue la costa. Al seleccionar una localidad se resalta durante seis segundos.</p>
    <p class="note">Los días provienen del archivo importado: un 1 en LUNES a SÁBADO indica <b>entrega</b> ese día. Los días de <b>visita</b> del vendedor vienen del maestro de clientes (ERP) y se muestran aparte: en preventa la entrega es el día hábil siguiente a la visita.</p>
    <h2>Atajos de teclado</h2><dl class="kv"><dt><kbd>0</kbd>–<kbd>6</kbd></dt><dd>Semana, lunes a sábado</dd><dt><kbd>/</kbd></dt><dd>Buscar cliente o dirección</dd><dt>Clic derecho</dt><dd>Ver qué días tienen los clientes cercanos a ese punto</dd><dt><kbd>Esc</kbd></dt><dd>Cerrar la ficha</dd><dt><kbd>P</kbd></dt><dd>Ocultar o mostrar este panel</dd><dt><kbd>Ctrl</kbd>+clic</dt><dd>Sumar un día para comparar zonas</dd></dl>
    <p class="status">${S.D.ultima_sync?'Última actualización: '+esc(S.D.ultima_sync.origen)+' · '+esc((S.D.ultima_sync.fin||'').replace('T',' ').slice(0,16)):'Sin actualización registrada.'}</p>`;
