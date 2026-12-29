@@ -106,7 +106,9 @@ def actualizar_desde_maestro(usuario, source=None):
             c.fantasia = str(r.get('nombre_fantasia') or r.get('descripcion') or '')[:200]
             c.domicilio = str(r.get('domicilio') or '')[:200]
             c.localidad_erp = normalizar_nombre(r.get('localidad'))[:80]
-            c.lat, c.lng = coordenadas(r)
+            ubicacion = coordenadas(r)
+            if ubicacion != (None, None):
+                c.lat, c.lng = ubicacion
             c.vendedor = str(r.get('fuerza_venta_1_descripcion_personal_comercial') or '').strip()[:120]
             c.horario = str(r.get('horario_entrega') or '')[:120]
             # This flag drives inactive-client filtering throughout Rutas and CSV import.

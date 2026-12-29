@@ -117,6 +117,14 @@ def test_empty_master_preserves_existing(app):
         assert Session().query(Cliente).count()==1
 
 
+def test_refresh_without_coordinates_preserves_last_valid_location(app):
+    seed(app)
+    with app.app_context():
+        actualizar_desde_maestro('test', source(coord_x='', coord_y=''))
+        client = Session().get(Cliente, 123)
+        assert (client.lat, client.lng) == (-36.31, -57.68)
+
+
 def test_refresh_endpoint_and_cross_origin(app, monkeypatch):
     from app.rutas import maestro
     monkeypatch.setattr(maestro, 'leer_maestro', source)
