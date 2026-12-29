@@ -27,12 +27,26 @@ def coordenadas(row):
     return coordenadas_precisas(row, area_rutas=True) or (None, None)
 
 
-def cliente_activo(row):
-    """Delivery eligibility uses the master visit-day rule, not delivery-day assignments."""
+def motivos_inactividad(row):
+    """Explain the existing eligibility rule without changing it."""
+    reasons = []
     anulado = str(row.get('anulado') or '').strip().upper()
-    dias_visita = str(row.get('fuerza_venta_1_dias_visita') or '').strip().upper()
-    return (row.get('activo_maestro') is not False and anulado == 'NO'
-            and bool(dias_visita) and dias_visita != 'DOM')
+    dias = str(row.get('fuerza_venta_1_dias_visita') or '').strip().upper()
+    if row.get('activo_maestro') is False:
+        reasons.append('Marcado como inactivo en el maestro')
+    if anulado == 'SI':
+        reasons.append('Anulado en el maestro')
+    elif anulado != 'NO':
+        reasons.append('Estado de anulación vacío o distinto de NO en el maestro')
+    if not dias:
+        reasons.append('Sin días de visita en el maestro')
+    elif dias == 'DOM':
+        reasons.append('Días de visita: solo DOM')
+    return reasons
+
+
+def cliente_activo(row):
+    return not motivos_inactividad(row)
 
 
 def actualizar_desde_maestro(usuario, source=None):
@@ -96,7 +110,8 @@ def actualizar_desde_maestro(usuario, source=None):
             c.vendedor = str(r.get('fuerza_venta_1_descripcion_personal_comercial') or '').strip()[:120]
             c.horario = str(r.get('horario_entrega') or '')[:120]
             # This flag drives inactive-client filtering throughout Rutas and CSV import.
-            c.anulado = not cliente_activo(r)
+            c.motivo_inactividad = '; '.join(motivos_inactividad(r))
+            c.anulado = bool(c.motivo_inactividad)
             c.sincronizado = now
             # The master contains visit days, not delivery days. Do not equate them.
         s.add(SyncLog(origen='maestro', inicio=now, fin=now, leidos=len(valid), nuevos=new,

@@ -22,9 +22,9 @@
     <p class="note">Se actualizan los días de entrega de clientes existentes en Rutas. Los importes, mínimos de pedido y cargos de BEES no se importan.</p>
   </section>
   <section class="panel">
-    <h2>1. Actualizá la lista de clientes</h2>
-    <p>Traé los clientes del maestro del portal para que Rutas pueda reconocer los códigos del archivo.</p>
-    <button type="button" class="btn" id="refreshImportMaster">Actualizar clientes desde maestro</button>
+    <h2>1. Sincronizá Rutas con el maestro</h2>
+    <p>Si el maestro ya está actualizado, no hace falta volver a cargarlo. Este botón copia sus datos a Rutas y actualiza los motivos de inactividad, conservando los días de entrega.</p>
+    <button type="button" class="btn" id="refreshImportMaster">Sincronizar Rutas con el maestro</button>
   </section>
   <section class="panel">
     <h2>2. Subí y analizá el CSV de BEES</h2>
@@ -40,8 +40,8 @@
   <p id="importStatus" role="status" aria-live="polite"></p>
   <section id="importPreview" class="panel" hidden>
     <h2>3. Revisá y confirmá los cambios</h2><p>Compará los días actuales con los propuestos por BEES. Revisá las filas excluidas antes de confirmar.</p><div id="importSummary" class="import-summary"></div>
-    <div class="actions"><label for="importFilter">Mostrar <select id="importFilter"><option value="todos">Todos</option><option value="cambios">Cambios a aplicar</option><option value="excluidos">Excluidos y conservados</option></select></label><button class="btn" id="previousPage" type="button">Anterior</button><span id="importPage"></span><button class="btn" id="nextPage" type="button">Siguiente</button></div>
-    <div class="import-table"><table><thead><tr><th>Fila</th><th>Cliente</th><th>Nombre</th><th>Días actuales</th><th>Días de BEES · lun a sáb</th><th>Resultado</th></tr></thead><tbody id="importRows"></tbody></table></div>
+    <div class="actions"><label for="importFilter">Mostrar <select id="importFilter"><option value="todos">Todos</option><option value="cambios">Cambios a aplicar</option><option value="excluidos">Todos los excluidos</option><option value="inactivo">Inactivos</option><option value="no_encontrado">No encontrados en Rutas</option><option value="error">Errores del CSV</option><option value="sin_cambios">Sin cambios</option><option value="conservar">Conservados por la opción elegida</option></select></label><label for="importSearch">Buscar cliente o motivo <input type="search" id="importSearch" placeholder="Código, nombre o motivo"></label><button class="btn" id="downloadDiagnosis" type="button">Descargar diagnóstico CSV</button><button class="btn" id="previousPage" type="button">Anterior</button><span id="importPage"></span><button class="btn" id="nextPage" type="button">Siguiente</button></div>
+    <div class="import-table"><table><thead><tr><th>Fila</th><th>Cliente</th><th>Nombre</th><th>Días actuales</th><th>Días de BEES · lun a sáb</th><th>Resultado y motivo</th></tr></thead><tbody id="importRows"></tbody></table></div>
     <div class="actions"><button class="btn primary" id="confirmImport" type="button" disabled>Confirmar importación</button><a class="btn" href="{{ url_for('rutas.mapa') }}">Volver al mapa</a></div>
   </section>
 </main>

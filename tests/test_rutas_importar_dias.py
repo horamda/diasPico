@@ -159,6 +159,37 @@ def test_preview_omits_inactive_and_unknown(app):
         assert result['resumen']['inactivo']==1
         assert result['resumen']['no_encontrado']==1
         assert result['token'] is None
+        assert result['rows'][1]['error'] == ''
+        assert 'Rutas' in result['rows'][1]['detalle']
+
+
+def test_inactive_reason_survives_sync_and_clears_on_reactivation(app):
+    from app.rutas.maestro import actualizar_desde_maestro
+    from tests.test_rutas_entrega import source
+    seed(app)
+    with app.app_context():
+        actualizar_desde_maestro('test', source(fuerza_venta_1_dias_visita='DOM'))
+        result = preparar(content(), 'a.csv', '1')
+        assert result['rows'][0]['detalle'] == 'Días de visita: solo DOM'
+        assert result['rows'][0]['error'] == ''
+        actualizar_desde_maestro('test', source())
+        assert Session().get(Cliente, 123).motivo_inactividad == ''
+        assert preparar(content(), 'a.csv', '1')['resumen']['asignar'] == 1
+
+
+def test_existing_database_adds_inactivity_reason(app):
+    from sqlalchemy import text
+    from app.rutas.db import create_all
+    seed(app)
+    with app.app_context():
+        engine = app.extensions['rutas_db']['engine']
+        Session().close()
+        with engine.begin() as conn:
+            conn.execute(text('ALTER TABLE rt_cliente DROP COLUMN motivo_inactividad'))
+        app.extensions['rutas_db']['ready'] = False
+        create_all()
+        with engine.connect() as conn:
+            assert conn.execute(text('SELECT motivo_inactividad FROM rt_cliente')).scalar_one() == ''
 
 
 def test_tampered_and_other_user_preview_rejected(app):

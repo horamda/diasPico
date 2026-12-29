@@ -94,6 +94,7 @@ class Cliente(Base):
     horario: Mapped[str | None] = mapped_column(String(120))
     canal: Mapped[str | None] = mapped_column(String(80))
     anulado: Mapped[bool] = mapped_column(Boolean, default=False)
+    motivo_inactividad: Mapped[str] = mapped_column(Text, default="", server_default="")
     sincronizado: Mapped[datetime | None] = mapped_column(DateTime)
     entrega: Mapped["ClienteEntrega | None"] = relationship(uselist=False, lazy="joined")
 

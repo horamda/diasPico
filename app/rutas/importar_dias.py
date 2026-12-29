@@ -119,13 +119,15 @@ def preparar(content, archivo, usuario, modo='vacios', actor=None):
         c = clients.get(row.get('id'))
         row.update(nombre=c.fantasia or c.razon_social or '' if c else '', actuales=c.entrega.dias or '' if c and c.entrega else '')
         row['actuales_flex'] = c.entrega.dias_flex or '' if c and c.entrega else ''
+        row['detalle'] = row['error']
         if row['error']:
             status = 'error'
         elif c is None:
             status = 'no_encontrado'
-            row['error'] = 'No está en Rutas. Actualizá desde maestro y revisá el código.'
+            row['detalle'] = 'El código no existe en Rutas. Verificá su presencia en el maestro y la sincronización con Rutas.'
         elif c.anulado:
             status = 'inactivo'
+            row['detalle'] = c.motivo_inactividad or 'Marcado como inactivo en Rutas. Sin motivo registrado; sincronizá Rutas con el maestro para obtenerlo.'
         elif row['actuales'] == row['dias'] and row['actuales_flex'] == row['dias_flex']:
             status = 'sin_cambios'
         elif modo == 'vacios' and row['actuales']:

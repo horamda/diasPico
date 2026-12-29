@@ -36,4 +36,6 @@ def create_all():
                 from sqlalchemy import inspect, text
                 if 'dias_flex' not in {c['name'] for c in inspect(conn).get_columns('rt_cliente_entrega')}:
                     conn.execute(text("ALTER TABLE rt_cliente_entrega ADD COLUMN dias_flex VARCHAR(12) NOT NULL DEFAULT ''"))
+                if 'motivo_inactividad' not in {c['name'] for c in inspect(conn).get_columns('rt_cliente')}:
+                    conn.execute(text("ALTER TABLE rt_cliente ADD COLUMN motivo_inactividad TEXT NOT NULL DEFAULT ''"))
             state['ready'] = True

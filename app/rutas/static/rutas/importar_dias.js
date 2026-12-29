@@ -11,12 +11,21 @@
   $('importFile').onchange=invalidate;$('importMode').onchange=invalidate;
   function render(){
     const filter=$('importFilter').value;
-    const rows=preview.rows.filter(r=>filter==='todos'||(filter==='cambios'?['asignar','reemplazar'].includes(r.estado):['error','inactivo','no_encontrado','conservar'].includes(r.estado)));
+    const query=$('importSearch').value.trim().toLocaleLowerCase('es');
+    const rows=preview.rows.filter(r=>(filter==='todos'||(filter==='cambios'?['asignar','reemplazar'].includes(r.estado):filter==='excluidos'?['error','inactivo','no_encontrado'].includes(r.estado):r.estado===filter))&&(!query||[r.cliente,r.nombre,r.detalle,r.error].join(' ').toLocaleLowerCase('es').includes(query)));
     const pages=Math.max(1,Math.ceil(rows.length/50));page=Math.min(page,pages-1);
-    $('importRows').innerHTML=rows.slice(page*50,page*50+50).map(r=>`<tr><td>${r.fila}</td><td>${esc(r.cliente)}</td><td>${esc(r.nombre)}</td><td>${esc(days(r.actuales,r.actuales_flex))}</td><td>${esc(days(r.dias,r.dias_flex))}</td><td class="${['error','no_encontrado'].includes(r.estado)?'bad':''}">${esc(labels[r.estado])}${r.error?'<br>'+esc(r.error):''}</td></tr>`).join('');
+    $('importRows').innerHTML=rows.slice(page*50,page*50+50).map(r=>`<tr><td>${r.fila}</td><td>${esc(r.cliente)}</td><td>${esc(r.nombre)}</td><td>${esc(days(r.actuales,r.actuales_flex))}</td><td>${esc(days(r.dias,r.dias_flex))}</td><td class="${['error','no_encontrado'].includes(r.estado)?'bad':''}">${esc(labels[r.estado])}${r.detalle||r.error?'<br>'+esc(r.detalle||r.error):''}</td></tr>`).join('');
     $('importPage').textContent=`Página ${page+1} de ${pages} · ${rows.length} filas`;
     $('previousPage').disabled=page===0;$('nextPage').disabled=page>=pages-1;
   }
+  $('importSearch').oninput=()=>{page=0;if(preview)render()};
+  $('downloadDiagnosis').onclick=()=>{
+    if(!preview)return;
+    const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
+    const rows=[['Fila','Cliente','Nombre','Días actuales','Días BEES','Resultado','Motivo'],...preview.rows.map(r=>[r.fila,r.cliente,r.nombre,days(r.actuales,r.actuales_flex),days(r.dias,r.dias_flex),labels[r.estado],r.detalle||r.error])];
+    const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='diagnostico-dias-bees.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   $('importFilter').onchange=()=>{page=0;if(preview)render()};
   $('previousPage').onclick=()=>{page--;render()};$('nextPage').onclick=()=>{page++;render()};
   $('refreshImportMaster').onclick=async()=>{
@@ -39,11 +48,11 @@
       const data=await request(window.RUTAS_IMPORT.preview,{method:'POST',body:form});
       if(request_!==generation)return;
       const r=data.resumen,excluidos=(r.error||0)+(r.no_encontrado||0);
-      preview=data;page=0;$('importFilter').value='todos';$('importPreview').hidden=false;
+      preview=data;page=0;$('importSearch').value='';$('importFilter').value='todos';$('importPreview').hidden=false;
       $('importSummary').innerHTML=`<span class="pill">${r.total} filas</span>`+Object.entries(labels).filter(([key])=>r[key]).map(([key,label])=>`<span class="pill ${pillClass[key]||''}">${esc(label)}: ${r[key]}</span>`).join('');
       $('confirmImport').disabled=!data.token;$('confirmImport').textContent=`Confirmar ${r.cambios} cambios`;
-      if(data.token)st(`Vista previa lista en ${t()}: ${r.cambios} clientes cambian${excluidos?` y ${excluidos} filas se excluyen por errores (filtrá "Excluidos" para verlas)`:''}. Todavía no se guardó nada.`,excluidos?'warn':'ok');
-      else st(excluidos?`No hay cambios para aplicar y ${excluidos} filas tienen errores. Revisá la tabla.`:'No hay cambios para aplicar con esta opción.','warn');
+      const counts=[`${r.cambios} cambios a aplicar`,`${r.sin_cambios||0} sin cambios`,`${r.inactivo||0} inactivos excluidos`,`${r.no_encontrado||0} no encontrados en Rutas`,`${r.error||0} errores del CSV`,`${r.conservar||0} conservados por la opción elegida`];
+      st(`Análisis completo en ${t()}: ${counts.join(' · ')}. ${data.token?'Revisá y confirmá para guardar.':'No se guardó ningún cambio.'}`,excluidos||r.inactivo?'warn':'ok');
       render();
     }catch(e){if(request_===generation){st(e.message,'err');toast('No se pudo analizar el archivo','err')}}finally{$('previewButton').disabled=false}
   };
